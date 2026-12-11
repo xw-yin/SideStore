@@ -353,6 +353,16 @@ public final class AppBootManager: @unchecked Sendable {
             defer {
                 debugLog("[AppBootManager] performBootSequence(): Minimuxer check completed")
             }
+            
+            debugLog("[AppBootManager] Migrating pairing files if needed...")
+            PairingFileManager.shared.migratePairingFilesIfNeeded()
+            
+            guard PairingFileManager.shared.fetchPairingFile() != nil else {
+                #if !targetEnvironment(simulator)
+                self.needsPairingPrompt = true
+                #endif
+                return
+            }
             #if targetEnvironment(simulator)
             do {
                 try await self.startMinimuxer(pairingFile: "ignored-for-sim")

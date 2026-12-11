@@ -3,7 +3,7 @@
 [submodule "Dependencies/minimuxer"]
     path = Dependencies/minimuxer
     url = https://github.com/xw-yin/minimuxer
-	branch = livecontainer/rebase-12be70dc
+	branch = livecontainer/rebase-f7799c48
 [submodule "Dependencies/SideSign"]
 	path = Dependencies/SideSign
 	url = https://github.com/xw-yin/SideSign.git
