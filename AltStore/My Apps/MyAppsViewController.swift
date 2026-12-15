@@ -207,9 +207,39 @@ class MyAppsViewController: UICollectionViewController
     override func viewWillTransition(to size: CGSize, with coordinator: UIViewControllerTransitionCoordinator)
     {
         super.viewWillTransition(to: size, with: coordinator)
+
+        // Cached update cell sizes embed the old width; drop them so
+        // sizeForItemAt recalculates for the new orientation.
+        self.cachedUpdateSizes.removeAll()
+
         coordinator.animate(alongsideTransition: { _ in
+            self.updateVisibleCellLayoutMargins()
+            self.collectionView.collectionViewLayout.invalidateLayout()
+        }, completion: { _ in
+            // alongsideTransition can run while bounds are still the old
+            // size; re-invalidate once the transition has settled.
+            self.cachedUpdateSizes.removeAll()
+            self.updateVisibleCellLayoutMargins()
             self.collectionView.collectionViewLayout.invalidateLayout()
         })
+    }
+
+    private func updateVisibleCellLayoutMargins()
+    {
+        // Cell/header margins are copied from the view at configuration
+        // time; visible ones keep the old orientation's safe-area values
+        // (e.g. notch side in landscape) until reconfigured.
+        for cell in self.collectionView.visibleCells
+        {
+            cell.layoutMargins.left = self.view.layoutMargins.left
+            cell.layoutMargins.right = self.view.layoutMargins.right
+        }
+
+        for headerView in self.collectionView.visibleSupplementaryViews(ofKind: UICollectionView.elementKindSectionHeader)
+        {
+            headerView.layoutMargins.left = self.view.layoutMargins.left
+            headerView.layoutMargins.right = self.view.layoutMargins.right
+        }
     }
 
     override func viewSafeAreaInsetsDidChange()
