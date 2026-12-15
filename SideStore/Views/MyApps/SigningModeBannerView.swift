@@ -81,12 +81,23 @@ final class SigningModeBannerView: UICollectionReusableView {
         pairButton.configuration = pairConfig
         pairButton.addAction(UIAction { [weak self] _ in self?.onPairDevice?() }, for: .primaryActionTriggered)
 
+        // The spacer must absorb extra width in landscape; with default
+        // hugging priorities the stack view stretches a button instead,
+        // deforming the capsule. Buttons keep their intrinsic size.
+        for button in [changeButton, pairButton] {
+            button.setContentHuggingPriority(.defaultHigh, for: .horizontal)
+            button.setContentCompressionResistancePriority(.defaultHigh, for: .horizontal)
+        }
+        let spacerView = UIView()
+        spacerView.setContentHuggingPriority(UILayoutPriority(1), for: .horizontal)
+        spacerView.setContentCompressionResistancePriority(UILayoutPriority(1), for: .horizontal)
+
         buttonStack.axis = .horizontal
         buttonStack.spacing = 8
-        buttonStack.alignment = .leading
+        buttonStack.alignment = .center
         buttonStack.addArrangedSubview(changeButton)
         buttonStack.addArrangedSubview(pairButton)
-        buttonStack.addArrangedSubview(UIView())
+        buttonStack.addArrangedSubview(spacerView)
 
         let textStack = UIStackView(arrangedSubviews: [titleLabel, descriptionLabel, buttonStack])
         textStack.axis = .vertical

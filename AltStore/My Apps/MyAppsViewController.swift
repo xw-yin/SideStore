@@ -71,6 +71,31 @@ class MyAppsViewController: UICollectionViewController
     
     // Cache
     private var cachedUpdateSizes = [String: CGSize]()
+
+    /// Horizontal card margin matching portrait. `view.layoutMargins` includes
+    /// the landscape safe area on top of the system margin; copying it into
+    /// full-width cells/headers makes the cards inset far too much in
+    /// landscape, so cap it at the portrait margin.
+    private var horizontalContentMargin: CGFloat
+    {
+        #if os(tvOS)
+        return max(self.view.layoutMargins.left, self.view.layoutMargins.right)
+        #else
+        return min(max(self.view.layoutMargins.left, self.view.layoutMargins.right), 20)
+        #endif
+    }
+
+    private func applyHorizontalContentMargin(to view: UIView)
+    {
+        #if !os(tvOS)
+        // The margin above is already the final physical inset; don't let
+        // UIKit add the safe area (or the collection view's margins) again.
+        view.insetsLayoutMarginsFromSafeArea = false
+        view.preservesSuperviewLayoutMargins = false
+        #endif
+        view.layoutMargins.left = self.horizontalContentMargin
+        view.layoutMargins.right = self.horizontalContentMargin
+    }
     
     private var activeTeam: ALTTeam?
     
@@ -231,14 +256,12 @@ class MyAppsViewController: UICollectionViewController
         // (e.g. notch side in landscape) until reconfigured.
         for cell in self.collectionView.visibleCells
         {
-            cell.layoutMargins.left = self.view.layoutMargins.left
-            cell.layoutMargins.right = self.view.layoutMargins.right
+            self.applyHorizontalContentMargin(to: cell)
         }
 
         for headerView in self.collectionView.visibleSupplementaryViews(ofKind: UICollectionView.elementKindSectionHeader)
         {
-            headerView.layoutMargins.left = self.view.layoutMargins.left
-            headerView.layoutMargins.right = self.view.layoutMargins.right
+            self.applyHorizontalContentMargin(to: headerView)
         }
     }
 
@@ -357,8 +380,7 @@ private extension MyAppsViewController
         dynamicDataSource.cellIdentifierHandler = { _ in "NoUpdatesCell" }
         dynamicDataSource.dynamicCellConfigurationHandler = { (cell, indexPath) in
             let cell = cell as! NoUpdatesCollectionViewCell
-            cell.layoutMargins.left = self.view.layoutMargins.left
-            cell.layoutMargins.right = self.view.layoutMargins.right
+            self.applyHorizontalContentMargin(to: cell)
             
             cell.blurView.layer.cornerRadius = 20
             cell.blurView.layer.masksToBounds = true
@@ -396,8 +418,7 @@ private extension MyAppsViewController
             guard let app = installedApp.storeApp, let latestSupportedVersion = app.latestSupportedVersion else { return }
             
             let cell = cell as! UpdateCollectionViewCell
-            cell.layoutMargins.left = self.view.layoutMargins.left
-            cell.layoutMargins.right = self.view.layoutMargins.right
+            self.applyHorizontalContentMargin(to: cell)
             
             cell.tintColor = app.tintColor ?? .altPrimary
             cell.versionDescriptionTextView.maximumNumberOfLines = 3
@@ -543,8 +564,7 @@ private extension MyAppsViewController
             let tintColor = installedApp.storeApp?.tintColor ?? .altPrimary
             
             let cell = cell as! InstalledAppCollectionViewCell
-            cell.layoutMargins.left = self.view.layoutMargins.left
-            cell.layoutMargins.right = self.view.layoutMargins.right
+            self.applyHorizontalContentMargin(to: cell)
             cell.tintColor = tintColor
             
             cell.deactivateBadge?.isHidden = false
@@ -636,8 +656,7 @@ private extension MyAppsViewController
             let tintColor = installedApp.storeApp?.tintColor ?? .altPrimary
             
             let cell = cell as! InstalledAppCollectionViewCell
-            cell.layoutMargins.left = self.view.layoutMargins.left
-            cell.layoutMargins.right = self.view.layoutMargins.right
+            self.applyHorizontalContentMargin(to: cell)
             cell.tintColor = UIColor.gray
             
             if cell.bundleIdentifier != installedApp.bundleIdentifier
@@ -2246,8 +2265,7 @@ extension MyAppsViewController
             let headerView = collectionView.dequeueReusableSupplementaryView(ofKind: UICollectionView.elementKindSectionHeader, withReuseIdentifier: "ActiveAppsHeader", for: indexPath) as! InstalledAppsCollectionHeaderView
             
             UIView.performWithoutAnimation {
-                headerView.layoutMargins.left = self.view.layoutMargins.left
-                headerView.layoutMargins.right = self.view.layoutMargins.right
+                self.applyHorizontalContentMargin(to: headerView)
                 
                 if self.showsSigningSections
                 {
@@ -2288,8 +2306,7 @@ extension MyAppsViewController
             let headerView = collectionView.dequeueReusableSupplementaryView(ofKind: UICollectionView.elementKindSectionHeader, withReuseIdentifier: "EnterpriseAppsHeader", for: indexPath) as! InstalledAppsCollectionHeaderView
             
             UIView.performWithoutAnimation {
-                headerView.layoutMargins.left = self.view.layoutMargins.left
-                headerView.layoutMargins.right = self.view.layoutMargins.right
+                self.applyHorizontalContentMargin(to: headerView)
                 
                 headerView.textLabel.text = NSLocalizedString("Enterprise Signed", comment: "")
                 headerView.button.setTitle(nil, for: .normal)
@@ -2306,8 +2323,7 @@ extension MyAppsViewController
             let headerView = collectionView.dequeueReusableSupplementaryView(ofKind: UICollectionView.elementKindSectionHeader, withReuseIdentifier: "InactiveAppsHeader", for: indexPath) as! InstalledAppsCollectionHeaderView
             
             UIView.performWithoutAnimation {
-                headerView.layoutMargins.left = self.view.layoutMargins.left
-                headerView.layoutMargins.right = self.view.layoutMargins.right
+                self.applyHorizontalContentMargin(to: headerView)
                 
                 headerView.textLabel.text = NSLocalizedString("Inactive", comment: "")
                 headerView.button.setTitle(nil, for: .normal)
@@ -3300,8 +3316,7 @@ extension MyAppsViewController
     fileprivate func configureSigningBanner(_ banner: SigningModeBannerView)
     {
         let manager = EnterpriseSigningManager.shared
-        banner.layoutMargins.left = self.view.layoutMargins.left
-        banner.layoutMargins.right = self.view.layoutMargins.right
+        self.applyHorizontalContentMargin(to: banner)
         banner.configure(preference: manager.preference,
                          identity: manager.usableIdentity,
                          hasPairingFile: PairingFileManager.shared.hasPairingFile())
@@ -3328,7 +3343,7 @@ extension MyAppsViewController
     fileprivate func signingBannerSize(width: CGFloat) -> CGSize
     {
         let manager = EnterpriseSigningManager.shared
-        signingBannerPrototype.layoutMargins = UIEdgeInsets(top: 0, left: self.view.layoutMargins.left, bottom: 0, right: self.view.layoutMargins.right)
+        self.applyHorizontalContentMargin(to: signingBannerPrototype)
         signingBannerPrototype.configure(preference: manager.preference,
                                          identity: manager.usableIdentity,
                                          hasPairingFile: PairingFileManager.shared.hasPairingFile())

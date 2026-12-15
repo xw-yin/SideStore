@@ -35,7 +35,14 @@ final class InstalledAppsCollectionHeaderView: UICollectionReusableView
         NSLayoutConstraint.activate([self.button.trailingAnchor.constraint(equalTo: self.layoutMarginsGuide.trailingAnchor),
                                      self.button.firstBaselineAnchor.constraint(equalTo: self.textLabel.firstBaselineAnchor)])
         
+        #if os(tvOS)
         self.preservesSuperviewLayoutMargins = true
+        #else
+        // MyAppsViewController applies the final horizontal margin; don't
+        // let the collection view's safe-area-inclusive margins override it.
+        self.insetsLayoutMarginsFromSafeArea = false
+        self.preservesSuperviewLayoutMargins = false
+        #endif
     }
     
     required init?(coder: NSCoder) {
@@ -45,7 +52,13 @@ final class InstalledAppsCollectionHeaderView: UICollectionReusableView
     override func safeAreaInsetsDidChange()
     {
         super.safeAreaInsetsDidChange()
+        #if os(tvOS)
         let horizontalInset = max(self.safeAreaInsets.left, self.safeAreaInsets.right) + 16
+        #else
+        // Match the My Apps card margin in both orientations; adding the
+        // landscape safe area here insets the header far too much.
+        let horizontalInset: CGFloat = 20
+        #endif
         self.layoutMargins = UIEdgeInsets(top: 0, left: horizontalInset, bottom: 0, right: horizontalInset)
     }
 }
