@@ -7,6 +7,7 @@
 //
 
 import Foundation
+import CryptoKit
 import UniformTypeIdentifiers
 import SideSign
 
@@ -20,11 +21,12 @@ final class DownloadAppOperation: BasePipelineOperation<InstallAppOperationConte
 
     private let session = URLSession(configuration: .default)
     private let temporaryDirectory = FileManager.default.uniqueTemporaryURL()
-    private var activeDownloadTask: URLSessionDownloadTask?
 
     override func cancel() {
         super.cancel()
-        self.activeDownloadTask?.cancel()
+        if let sourceURL {
+            BackgroundDownloadManager.shared.cancelDownload(for: sourceURL)
+        }
     }
 
     init(app: AppProtocol, destinationURL: URL, context: InstallAppOperationContext) throws {
@@ -225,16 +227,12 @@ final class DownloadAppOperation: BasePipelineOperation<InstallAppOperationConte
     
     func downloadFile(from downloadURL: URL) async throws -> URL {
         debugLog("[DownloadAppOperation] download started: \(downloadURL)")
-        let fileURL: URL = try await withCheckedThrowingContinuation { continuation in
-            let delegate = DownloadProgressDelegate(progress: self.progress) { result in
-                continuation.resume(with: result)
-            }
-            let session = URLSession(configuration: .default, delegate: delegate, delegateQueue: nil)
-            let task = session.downloadTask(with: downloadURL)
-            delegate.task = task
-            self.activeDownloadTask = task
-            task.resume()
-        }
+        // Background session: the transfer keeps going in nsurlsessiond
+        // while the guest is suspended (app switch / lock screen), and a
+        // download finished while we were killed is picked up from the
+        // shared cache on the next attempt. Install continues on return
+        // to the foreground; see BackgroundDownloadManager.
+        let fileURL = try await BackgroundDownloadManager.shared.download(from: downloadURL, progress: self.progress)
         self.setProgress(75)
         return fileURL
     }
@@ -320,82 +318,177 @@ extension DownloadAppOperation {
     }
 }
 
-private final class DownloadProgressDelegate: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
-    let progress: Progress
-    weak var task: URLSessionDownloadTask?
-    private var lastLoggedPercent: Int = -1
-    private var lastLogTime: CFAbsoluteTime = 0
-    private var continuation: ((Result<URL, Error>) -> Void)?
-    private var hasResumed = false
-    private let lock = NSLock()
-    
-    init(progress: Progress, completion: @escaping (Result<URL, Error>) -> Void) {
-        self.progress = progress
-        self.continuation = completion
-        super.init()
+/// Owns the background URLSession used for source downloads.
+///
+/// Identity notes (LiveContainer guest): the guest runs in LiveProcess,
+/// so nsurlsessiond registers the session under the host app and wakes
+/// the *host* when a download finishes while everything is killed.
+/// The host recreates a session with the same identifier and moves the
+/// finished file into the shared app-group cache below; the next
+/// download attempt for the same URL picks it up from there. While the
+/// guest is merely suspended, callbacks are delivered on return and
+/// the install pipeline continues where it left off.
+/// needs proper testing on device (suspend, lock, kill-and-reopen).
+final class BackgroundDownloadManager: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
+    static let shared = BackgroundDownloadManager()
+    static let sessionIdentifier = "com.SideStore.SideStore.background-download"
+
+    private struct Waiter {
+        var progress: Progress?
+        var continuation: CheckedContinuation<URL, Error>?
     }
-    
+
+    private let lock = NSLock()
+    private var waitersByTaskID: [Int: [Waiter]] = [:]
+    private var taskIDsByURL: [URL: Int] = [:]
+    private var backgroundEventsCompletionHandler: (() -> Void)?
+
+    private lazy var session: URLSession = {
+        let configuration = URLSessionConfiguration.background(withIdentifier: Self.sessionIdentifier)
+        configuration.sessionSendsLaunchEvents = true
+        configuration.isDiscretionary = false
+        let session = URLSession(configuration: configuration, delegate: self, delegateQueue: nil)
+        // Reattach to transfers that outlived a previous process; their
+        // finished files land in the shared cache via the delegate.
+        session.getAllTasks { [weak self] tasks in
+            guard let self else { return }
+            self.lock.lock()
+            for task in tasks {
+                if let url = task.originalRequest?.url {
+                    self.taskIDsByURL[url] = task.taskIdentifier
+                }
+            }
+            self.lock.unlock()
+        }
+        return session
+    }()
+
+    static var cacheDirectory: URL {
+        let base = FileManager.default.altstoreSharedDirectory ?? FileManager.default.temporaryDirectory
+        let directory = base.appendingPathComponent("BackgroundDownloads", isDirectory: true)
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        return directory
+    }
+
+    static func cacheURL(for url: URL) -> URL {
+        let digest = SHA256.hash(data: Data(url.absoluteString.utf8))
+        let hex = digest.map { String(format: "%02x", $0) }.joined()
+        return self.cacheDirectory.appendingPathComponent(hex + ".ipa")
+    }
+
+    func download(from url: URL, progress: Progress) async throws -> URL {
+        let cacheURL = Self.cacheURL(for: url)
+        if let attributes = try? FileManager.default.attributesOfItem(atPath: cacheURL.path),
+           let modified = attributes[.modificationDate] as? Date,
+           Date().timeIntervalSince(modified) < 7 * 24 * 60 * 60 {
+            debugLog("[BackgroundDownload] using cached download for \(url.lastPathComponent)")
+            return cacheURL
+        }
+        try? FileManager.default.removeItem(at: cacheURL)
+
+        return try await withCheckedThrowingContinuation { continuation in
+            self.lock.lock()
+            if let taskID = self.taskIDsByURL[url] {
+                // Transfer already running (started before a kill, or by
+                // a duplicate request): just wait on it.
+                self.waitersByTaskID[taskID, default: []].append(Waiter(progress: progress, continuation: continuation))
+                self.lock.unlock()
+                return
+            }
+            let task = self.session.downloadTask(with: url)
+            task.taskDescription = url.absoluteString
+            self.taskIDsByURL[url] = task.taskIdentifier
+            self.waitersByTaskID[task.taskIdentifier] = [Waiter(progress: progress, continuation: continuation)]
+            self.lock.unlock()
+            task.resume()
+        }
+    }
+
+    func cancelDownload(for url: URL) {
+        self.lock.lock()
+        let taskID = self.taskIDsByURL[url]
+        self.lock.unlock()
+        guard let taskID else { return }
+        self.session.getAllTasks { tasks in
+            tasks.first { $0.taskIdentifier == taskID }?.cancel()
+        }
+    }
+
+    /// Called from the app delegate when the system wakes us for
+    /// finished background transfers.
+    func handleBackgroundEvents(completionHandler: @escaping () -> Void) {
+        self.lock.lock()
+        self.backgroundEventsCompletionHandler = completionHandler
+        self.lock.unlock()
+        _ = self.session // ensure the session exists so events are delivered
+    }
+
+    private func finishWaiter(taskID: Int, with result: Result<URL, Error>) {
+        self.lock.lock()
+        let waiters = self.waitersByTaskID.removeValue(forKey: taskID) ?? []
+        if let url = self.taskIDsByURL.first(where: { $0.value == taskID })?.key {
+            self.taskIDsByURL.removeValue(forKey: url)
+        }
+        self.lock.unlock()
+        waiters.forEach { $0.continuation?.resume(with: result) }
+    }
+
+    // MARK: - URLSessionDownloadDelegate
+
     func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didWriteData bytesWritten: Int64, totalBytesWritten: Int64, totalBytesExpectedToWrite: Int64) {
+        self.lock.lock()
+        let progresses = (self.waitersByTaskID[downloadTask.taskIdentifier] ?? []).compactMap(\.progress)
+        self.lock.unlock()
+        for progress in progresses {
         if totalBytesExpectedToWrite > 0 {
             let fraction = Double(totalBytesWritten) / Double(totalBytesExpectedToWrite)
-            self.progress.completedUnitCount = Int64(fraction * 75.0)
-            let percent = Int(fraction * 100.0)
-            let now = CFAbsoluteTimeGetCurrent()
-            if percent != self.lastLoggedPercent && (now - self.lastLogTime >= 0.3 || percent == 100) {
-                self.lastLoggedPercent = percent
-                self.lastLogTime = now
-                debugLog("[DownloadAppOperation] Download transfer: \(percent)% (\(ByteCountFormatter.string(fromByteCount: totalBytesWritten, countStyle: .file)) / \(ByteCountFormatter.string(fromByteCount: totalBytesExpectedToWrite, countStyle: .file)))")
-            }
+            progress.completedUnitCount = Int64(fraction * 75.0)
         } else {
             let mbWritten = Double(totalBytesWritten) / (1024.0 * 1024.0)
-            let estimatedFraction = min(0.95, mbWritten / 100.0)
-            self.progress.completedUnitCount = Int64(estimatedFraction * 75.0)
-            let percent = Int(estimatedFraction * 100.0)
-            let now = CFAbsoluteTimeGetCurrent()
-            if percent != self.lastLoggedPercent && (now - self.lastLogTime >= 0.3 || percent == 100) {
-                self.lastLoggedPercent = percent
-                self.lastLogTime = now
-                debugLog("[DownloadAppOperation] Download transfer: \(percent)% (\(ByteCountFormatter.string(fromByteCount: totalBytesWritten, countStyle: .file)) / \(ByteCountFormatter.string(fromByteCount: totalBytesExpectedToWrite, countStyle: .file)))")
-            }
+            progress.completedUnitCount = Int64(min(0.95, mbWritten / 100.0) * 75.0)
+        }
         }
     }
-    
+
     func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
-        defer { session.finishTasksAndInvalidate() }
-        if let resp = downloadTask.response as? HTTPURLResponse {
-            debugLog("[DownloadAppOperation] downloadFile: completed with status \(resp.statusCode) at \(location.path)")
-            if resp.statusCode == 403 {
-                finish(with: .failure(URLError(.noPermissionsToReadFile)))
+        guard let url = downloadTask.originalRequest?.url else { return }
+        if let response = downloadTask.response as? HTTPURLResponse {
+            debugLog("[BackgroundDownload] completed with status \(response.statusCode) for \(url.lastPathComponent)")
+            if response.statusCode == 403 {
+                self.finishWaiter(taskID: downloadTask.taskIdentifier, with: .failure(URLError(.noPermissionsToReadFile)))
                 return
             }
-            if resp.statusCode == 404 {
-                let error = CocoaError(.fileNoSuchFile, userInfo: [NSURLErrorKey: downloadTask.originalRequest?.url ?? location])
-                finish(with: .failure(error))
+            if response.statusCode == 404 {
+                let error = CocoaError(.fileNoSuchFile, userInfo: [NSURLErrorKey: url])
+                self.finishWaiter(taskID: downloadTask.taskIdentifier, with: .failure(error))
                 return
             }
         }
-        let tempDestination = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".tmp")
+        // The system deletes `location` when this returns, so move the
+        // file into the shared cache immediately. This also covers the
+        // killed-process case: the host performs the same move, and the
+        // next attempt finds the file in the cache.
+        let cacheURL = Self.cacheURL(for: url)
         do {
-            try FileManager.default.moveItem(at: location, to: tempDestination)
-            finish(with: .success(tempDestination))
+            try FileManager.default.moveItem(at: location, to: cacheURL, shouldReplace: true)
+            self.finishWaiter(taskID: downloadTask.taskIdentifier, with: .success(cacheURL))
         } catch {
-            finish(with: .failure(error))
+            self.finishWaiter(taskID: downloadTask.taskIdentifier, with: .failure(error))
         }
     }
-    
+
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
-        if let error = error {
-            session.invalidateAndCancel()
-            finish(with: .failure(error))
-        }
+        guard let error else { return }
+        self.finishWaiter(taskID: task.taskIdentifier, with: .failure(error))
     }
-    
-    private func finish(with result: Result<URL, Error>) {
-        lock.lock()
-        defer { lock.unlock() }
-        guard !hasResumed else { return }
-        hasResumed = true
-        continuation?(result)
-        continuation = nil
+
+    func urlSessionDidFinishEvents(forBackgroundURLSession session: URLSession) {
+        self.lock.lock()
+        let handler = self.backgroundEventsCompletionHandler
+        self.backgroundEventsCompletionHandler = nil
+        self.lock.unlock()
+        if let handler {
+            DispatchQueue.main.async(execute: handler)
+        }
     }
 }

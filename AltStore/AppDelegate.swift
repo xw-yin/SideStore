@@ -108,6 +108,15 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
     
     public let consoleLog = ConsoleLog.shared
 
+    func application(_ application: UIApplication, handleEventsForBackgroundURLSession identifier: String, completionHandler: @escaping () -> Void)
+    {
+        guard identifier == BackgroundDownloadManager.sessionIdentifier else {
+            completionHandler()
+            return
+        }
+        BackgroundDownloadManager.shared.handleBackgroundEvents(completionHandler: completionHandler)
+    }
+
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool
     {
 
