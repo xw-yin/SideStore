@@ -342,6 +342,8 @@ final class BackgroundDownloadManager: NSObject, URLSessionDownloadDelegate, @un
     private var waitersByTaskID: [Int: [Waiter]] = [:]
     private var taskIDsByURL: [URL: Int] = [:]
     private var backgroundEventsCompletionHandler: (() -> Void)?
+    private var reattachFinished = false
+    private var reattachWaiters: [CheckedContinuation<Void, Never>] = []
 
     private lazy var session: URLSession = {
         let configuration = URLSessionConfiguration.background(withIdentifier: Self.sessionIdentifier)
@@ -350,18 +352,45 @@ final class BackgroundDownloadManager: NSObject, URLSessionDownloadDelegate, @un
         let session = URLSession(configuration: configuration, delegate: self, delegateQueue: nil)
         // Reattach to transfers that outlived a previous process; their
         // finished files land in the shared cache via the delegate.
+        // download() waits for this to finish so a request made right
+        // after launch can't duplicate a still-running transfer.
         session.getAllTasks { [weak self] tasks in
             guard let self else { return }
             self.lock.lock()
             for task in tasks {
-                if let url = task.originalRequest?.url {
+                if let url = Self.downloadURL(for: task) {
                     self.taskIDsByURL[url] = task.taskIdentifier
                 }
             }
+            self.reattachFinished = true
+            let waiters = self.reattachWaiters
+            self.reattachWaiters = []
             self.lock.unlock()
+            waiters.forEach { $0.resume() }
         }
         return session
     }()
+
+    /// The URL a task is downloading. Restored tasks may have no
+    /// originalRequest, so fall back to the taskDescription we set
+    /// when creating the task.
+    private static func downloadURL(for task: URLSessionTask) -> URL? {
+        task.originalRequest?.url ?? task.taskDescription.flatMap(URL.init(string:))
+    }
+
+    private func waitForReattach() async {
+        _ = self.session // ensure the session (and reattach) has started
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            self.lock.lock()
+            if self.reattachFinished {
+                self.lock.unlock()
+                continuation.resume()
+            } else {
+                self.reattachWaiters.append(continuation)
+                self.lock.unlock()
+            }
+        }
+    }
 
     static var cacheDirectory: URL {
         let base = FileManager.default.altstoreSharedDirectory ?? FileManager.default.temporaryDirectory
@@ -376,15 +405,31 @@ final class BackgroundDownloadManager: NSObject, URLSessionDownloadDelegate, @un
         return self.cacheDirectory.appendingPathComponent(hex + ".ipa")
     }
 
-    func download(from url: URL, progress: Progress) async throws -> URL {
+    private func freshCacheURL(for url: URL) -> URL? {
         let cacheURL = Self.cacheURL(for: url)
         if let attributes = try? FileManager.default.attributesOfItem(atPath: cacheURL.path),
            let modified = attributes[.modificationDate] as? Date,
            Date().timeIntervalSince(modified) < 7 * 24 * 60 * 60 {
-            debugLog("[BackgroundDownload] using cached download for \(url.lastPathComponent)")
             return cacheURL
         }
         try? FileManager.default.removeItem(at: cacheURL)
+        return nil
+    }
+
+    func download(from url: URL, progress: Progress) async throws -> URL {
+        if let cacheURL = self.freshCacheURL(for: url) {
+            debugLog("[BackgroundDownload] using cached download for \(url.lastPathComponent)")
+            return cacheURL
+        }
+
+        // A transfer from a previous process may still be running (or
+        // may finish and populate the cache while we wait); don't
+        // start a duplicate for the same URL.
+        await self.waitForReattach()
+        if let cacheURL = self.freshCacheURL(for: url) {
+            debugLog("[BackgroundDownload] using cached download for \(url.lastPathComponent)")
+            return cacheURL
+        }
 
         return try await withCheckedThrowingContinuation { continuation in
             self.lock.lock()
@@ -405,12 +450,10 @@ final class BackgroundDownloadManager: NSObject, URLSessionDownloadDelegate, @un
     }
 
     func cancelDownload(for url: URL) {
-        self.lock.lock()
-        let taskID = self.taskIDsByURL[url]
-        self.lock.unlock()
-        guard let taskID else { return }
+        // Match by URL rather than the cached task ID so a cancel
+        // issued before reattach finished still finds the transfer.
         self.session.getAllTasks { tasks in
-            tasks.first { $0.taskIdentifier == taskID }?.cancel()
+            tasks.filter { Self.downloadURL(for: $0) == url }.forEach { $0.cancel() }
         }
     }
 
@@ -451,15 +494,26 @@ final class BackgroundDownloadManager: NSObject, URLSessionDownloadDelegate, @un
     }
 
     func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
-        guard let url = downloadTask.originalRequest?.url else { return }
+        guard let url = Self.downloadURL(for: downloadTask) else {
+            // No URL to key the cache by; fail any waiter instead of
+            // leaving it hanging.
+            self.finishWaiter(taskID: downloadTask.taskIdentifier, with: .failure(URLError(.badURL)))
+            return
+        }
         if let response = downloadTask.response as? HTTPURLResponse {
             debugLog("[BackgroundDownload] completed with status \(response.statusCode) for \(url.lastPathComponent)")
-            if response.statusCode == 403 {
-                self.finishWaiter(taskID: downloadTask.taskIdentifier, with: .failure(URLError(.noPermissionsToReadFile)))
-                return
-            }
-            if response.statusCode == 404 {
-                let error = CocoaError(.fileNoSuchFile, userInfo: [NSURLErrorKey: url])
+            // Any non-2xx body is an error page, not an IPA; never
+            // let it into the shared cache.
+            guard (200..<300).contains(response.statusCode) else {
+                let error: Error
+                switch response.statusCode {
+                case 403:
+                    error = URLError(.noPermissionsToReadFile)
+                case 404:
+                    error = CocoaError(.fileNoSuchFile, userInfo: [NSURLErrorKey: url])
+                default:
+                    error = URLError(.badServerResponse, userInfo: [NSURLErrorKey: url, "HTTPStatusCode": response.statusCode])
+                }
                 self.finishWaiter(taskID: downloadTask.taskIdentifier, with: .failure(error))
                 return
             }
@@ -478,8 +532,19 @@ final class BackgroundDownloadManager: NSObject, URLSessionDownloadDelegate, @un
     }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
-        guard let error else { return }
-        self.finishWaiter(taskID: task.taskIdentifier, with: .failure(error))
+        if let error {
+            self.finishWaiter(taskID: task.taskIdentifier, with: .failure(error))
+            return
+        }
+        // Success path finishes waiters in didFinishDownloadingTo
+        // (delegate callbacks are serialized). Anyone still waiting
+        // here would hang forever, so fail them explicitly.
+        self.lock.lock()
+        let hasWaiters = !(self.waitersByTaskID[task.taskIdentifier] ?? []).isEmpty
+        self.lock.unlock()
+        if hasWaiters {
+            self.finishWaiter(taskID: task.taskIdentifier, with: .failure(URLError(.unknown)))
+        }
     }
 
     func urlSessionDidFinishEvents(forBackgroundURLSession session: URLSession) {
