@@ -215,6 +215,7 @@ private extension AddSourceViewController
             guard let self else { return }
             
             let cell = cell as! AddSourceTextFieldCell
+            cell.contentView.applyHorizontalMargins(from: self.view)
             
             cell.textField.delegate = self
             
@@ -564,6 +565,7 @@ private extension AddSourceViewController
         cell.bannerView.style = .source
         cell.layoutMargins.top = 5
         cell.layoutMargins.bottom = 5
+        cell.applyHorizontalMargins(from: self.view)
         cell.contentView.backgroundColor = .altBackground
         
         cell.bannerView.configure(for: source)

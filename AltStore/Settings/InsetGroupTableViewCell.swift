@@ -81,16 +81,20 @@ class InsetGroupTableViewCell: UITableViewCell
         self.insetView.backgroundColor = .secondarySystemGroupedBackground
         self.backgroundColor = nil
         
+        // Pin to the safe area, not the cell edges: the cell spans the full table width, which on iPad
+        // runs underneath the translucent tab sidebar. Constraints against the guide also resize with the sidebar.
         self.insetView.translatesAutoresizingMaskIntoConstraints = false
         self.addSubview(self.insetView)
         self.sendSubviewToBack(self.insetView)
         
-        NSLayoutConstraint.activate([self.insetView.leadingAnchor.constraint(equalTo: self.safeAreaLayoutGuide.leadingAnchor, constant: 16),
-                                     self.insetView.trailingAnchor.constraint(equalTo: self.safeAreaLayoutGuide.trailingAnchor, constant: -16),
-                                     self.insetView.topAnchor.constraint(equalTo: self.topAnchor),
+        let safeArea = self.safeAreaLayoutGuide
+        NSLayoutConstraint.activate([self.insetView.topAnchor.constraint(equalTo: self.topAnchor),
                                      self.insetView.bottomAnchor.constraint(equalTo: self.bottomAnchor),
-                                     self.separatorView.leadingAnchor.constraint(equalTo: self.safeAreaLayoutGuide.leadingAnchor, constant: 30),
-                                     self.separatorView.trailingAnchor.constraint(equalTo: self.safeAreaLayoutGuide.trailingAnchor, constant: -30),
+                                     self.insetView.leadingAnchor.constraint(equalTo: safeArea.leadingAnchor, constant: 15),
+                                     self.insetView.trailingAnchor.constraint(equalTo: safeArea.trailingAnchor, constant: -15)])
+        
+        NSLayoutConstraint.activate([self.separatorView.leadingAnchor.constraint(equalTo: safeArea.leadingAnchor, constant: 30),
+                                     self.separatorView.trailingAnchor.constraint(equalTo: safeArea.trailingAnchor, constant: -30),
                                      self.separatorView.bottomAnchor.constraint(equalTo: self.bottomAnchor),
                                      self.separatorView.heightAnchor.constraint(equalToConstant: 1)])
         
