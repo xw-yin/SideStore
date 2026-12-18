@@ -90,8 +90,8 @@ class InsetGroupTableViewCell: UITableViewCell
         let safeArea = self.safeAreaLayoutGuide
         NSLayoutConstraint.activate([self.insetView.topAnchor.constraint(equalTo: self.topAnchor),
                                      self.insetView.bottomAnchor.constraint(equalTo: self.bottomAnchor),
-                                     self.insetView.leadingAnchor.constraint(equalTo: safeArea.leadingAnchor, constant: 15),
-                                     self.insetView.trailingAnchor.constraint(equalTo: safeArea.trailingAnchor, constant: -15)])
+                                     self.insetView.leadingAnchor.constraint(equalTo: self.safeAreaLayoutGuide.leadingAnchor, constant: 16),
+                                     self.insetView.trailingAnchor.constraint(equalTo: self.safeAreaLayoutGuide.trailingAnchor, constant: -16)])
         
         NSLayoutConstraint.activate([self.separatorView.leadingAnchor.constraint(equalTo: safeArea.leadingAnchor, constant: 30),
                                      self.separatorView.trailingAnchor.constraint(equalTo: safeArea.trailingAnchor, constant: -30),
