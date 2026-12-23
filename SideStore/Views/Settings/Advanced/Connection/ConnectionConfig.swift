@@ -38,6 +38,13 @@ final class ConnectionConfig: ObservableObject {
         didSet { Self.useLocalVPNStorage = useLocalVPN }
     }
 
+    // EXPERIMENT (exp/wifi-direct branch only): prefer connecting to the
+    // device's own Wi-Fi LAN address, loopback VPN as fallback. Default ON
+    // on this experiment branch so the test package exercises it directly.
+    @Published var wifiDirectEnabled: Bool = wifiDirectStorage {
+        didSet { Self.wifiDirectStorage = wifiDirectEnabled }
+    }
+
     @Published var wireguardServerHost: String = wireguardServerHostStorage {
         didSet { Self.wireguardServerHostStorage = wireguardServerHost }
     }
@@ -59,6 +66,15 @@ final class ConnectionConfig: ObservableObject {
     private static var useLocalVPNStorage: Bool {
         get { UserDefaults.standard.useLocalVPN }
         set { UserDefaults.standard.useLocalVPN = newValue }
+    }
+
+    private static var wifiDirectStorage: Bool {
+        get {
+            // Default ON on the experiment branch; explicit user choice wins.
+            guard UserDefaults.standard.object(forKey: "WifiDirectEnabledExperiment") != nil else { return true }
+            return UserDefaults.standard.bool(forKey: "WifiDirectEnabledExperiment")
+        }
+        set { UserDefaults.standard.set(newValue, forKey: "WifiDirectEnabledExperiment") }
     }
 
     private static var wireguardServerHostStorage: String {

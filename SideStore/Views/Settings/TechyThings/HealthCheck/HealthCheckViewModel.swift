@@ -117,7 +117,7 @@ final class HealthCheckViewModel: ObservableObject {
             protocolStr = "Unknown"
         }
         
-        let targetIp = mode == .localVPN ? (overrideTunnelPeerEffective ? overrideTunnelPeerIp : (ConnectionConfig.shared.tunnelPeerIp ?? "")) : remoteServerIp
+        let targetIp = mode != .remoteServer ? (overrideTunnelPeerEffective ? overrideTunnelPeerIp : (ConnectionConfig.shared.tunnelPeerIp ?? "")) : remoteServerIp
         let pingSuccess = !targetIp.isEmpty && minimuxer.core.testDeviceConnection(ifaddr: targetIp)
         
         let ddi = (try? await minimuxer.core.isDDIMounted()) ?? false
@@ -177,7 +177,7 @@ final class HealthCheckViewModel: ObservableObject {
         self.isIKEv2IPSecAvailable = network.isIKEv2IPSecAvailable
         self.availableInterfaces = network.activeInterfaces
         self.networkSatisfied = network.isWifiSatisfied
-        if self.connectionMode == .localVPN {
+        if self.connectionMode != .remoteServer {
             self.vpnSatisfied = network.isUTunAvailable
             if !self.isRPPairing {
                 self.ipsecSatisfied = network.isIKEv2IPSecAvailable

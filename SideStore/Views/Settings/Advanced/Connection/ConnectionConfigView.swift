@@ -38,6 +38,20 @@ struct ConnectionConfigView: View {
             List {
                 Section {
                     Toggle("Use Local VPN", isOn: $draftUseLocalVPN)
+                    if draftUseLocalVPN {
+                        // EXPERIMENT (exp/wifi-direct): Chinese label per fork UI convention.
+                        Toggle("Wi-Fi 直连免回环（实验）", isOn: Binding(
+                            get: { config.wifiDirectEnabled },
+                            set: { newValue in
+                                config.wifiDirectEnabled = newValue
+                                Task { await bindConnectionConfig() }
+                            }
+                        ))
+                    }
+                } footer: {
+                    if draftUseLocalVPN {
+                        Text("实验功能：Wi-Fi 下优先直连本机局域网地址续签/JIT，不用开回环 VPN；直连失败或蜂窝下自动回退回环。关闭后恢复原回环行为。")
+                    }
                 }
 
                 if draftUseLocalVPN {

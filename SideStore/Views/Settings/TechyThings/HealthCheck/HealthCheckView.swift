@@ -26,7 +26,7 @@ struct HealthCheckView: View {
                             Text("SideStore Ready")
                                 .font(.title2)
                                 .fontWeight(.bold)
-                            Text(LocalizedStringKey(viewModel.connectionMode == .localVPN
+                            Text(LocalizedStringKey(viewModel.connectionMode != .remoteServer
                                  ? "All requirements met. Local device pairing & VPN tunnel active."
                                  : "All requirements met. Local device pairing & Remote server connection active."
                             ))
@@ -61,7 +61,7 @@ struct HealthCheckView: View {
                     isSatisfied: viewModel.networkSatisfied
                 )
                 
-                if viewModel.connectionMode == .localVPN {
+                if viewModel.connectionMode != .remoteServer {
                     DependencyRow(
                         title: "VPN Tunnel (utun)",
                         subtitle: viewModel.vpnSatisfied == nil ? "Unknown" : (viewModel.isUTunAvailable ? "Connected" : "Disconnected"),
@@ -107,11 +107,11 @@ struct HealthCheckView: View {
                 HStack {
                     Text("Connection Mode")
                     Spacer()
-                    Text(LocalizedStringKey(viewModel.connectionMode == .localVPN ? "Local VPN" : "Remote Server"))
+                    Text(LocalizedStringKey(viewModel.connectionMode == .wifiDirect ? "Wi-Fi 直连（实验）" : (viewModel.connectionMode == .localVPN ? "Local VPN" : "Remote Server")))
                         .foregroundColor(.secondary)
                 }
                 
-                if viewModel.connectionMode == .localVPN {
+                if viewModel.connectionMode != .remoteServer {
                     ConfigRow(label: "Tunnel Iface IP", value: viewModel.tunnelIfaceIp)
                     ConfigRow(label: "Tunnel Peer IP", value: viewModel.tunnelPeerIp)
                     ConfigRow(label: "Override Peer IP", value: viewModel.overrideTunnelPeerIp.isEmpty ? nil : viewModel.overrideTunnelPeerIp)

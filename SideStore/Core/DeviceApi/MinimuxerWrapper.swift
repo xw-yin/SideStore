@@ -69,7 +69,12 @@ private func resolveDiscoveredRemotePairingPort() async -> UInt16? {
         ofType: AppConstants.Minimuxer.remotePairingDaemonServiceType,
         timeout: AppConstants.Bonjour.defaultDiscoveryTimeout,
         isPreferredCandidate: { res in
-            res.interfaces.contains { $0.name == "lo0" || $0.name.hasPrefix("lo") }
+            // EXPERIMENT: in Wi-Fi direct mode prefer the service instance
+            // seen on en0 (own LAN address); otherwise the loopback one.
+            if ConnectionConfig.shared.useLocalVPN && ConnectionConfig.shared.wifiDirectEnabled {
+                return res.interfaces.contains { $0.name == "en0" }
+            }
+            return res.interfaces.contains { $0.name == "lo0" || $0.name.hasPrefix("lo") }
         }
     ) {
         debugLog("[SideStore] Discovered RemotePairing port via Bonjour: \(resolved.port)")
@@ -176,7 +181,11 @@ func bindConnectionConfig() async {
         setRemoteReachable: { value in Task { @MainActor in config.remoteReachable = value } },
         getOverrideTunnelPeerIp: { config.overrideTunnelPeerIp },
         setOverrideTunnelPeerReachable: { value in Task { @MainActor in config.overrideTunnelPeerReachable = value } },
-        getConnectionMode: { config.useLocalVPN ? .localVPN : .remoteServer },
+        getConnectionMode: {
+            // EXPERIMENT: Wi-Fi direct preferred, loopback fallback inside minimuxer.
+            if config.useLocalVPN && config.wifiDirectEnabled { return .wifiDirect }
+            return config.useLocalVPN ? .localVPN : .remoteServer
+        },
         resolveServicePort: { failed in
             guard UserDefaults.standard.isAutoRetryRemotePairingPortEnabled else {
                 return failed
