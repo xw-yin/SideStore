@@ -27,6 +27,7 @@ final class InstructionsViewController: UIViewController
     override func viewDidLoad()
     {
         super.viewDidLoad()
+        self.localizeStoryboardTexts()
         
         let safeArea = self.view.safeAreaLayoutGuide
         if let scrollView = self.scrollView {

@@ -23,6 +23,7 @@ final class ResignAltStoreViewController: UIViewController
     override func viewDidLoad()
     {
         super.viewDidLoad()
+        self.localizeStoryboardTexts()
         
         self.placeholderView.textLabel.isHidden = true
         
