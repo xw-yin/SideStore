@@ -100,7 +100,7 @@ struct ExperimentalFeaturesView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("SIDEBAR")
                         .font(.system(size: 13, weight: .semibold))
-                        .foregroundColor(Color.white.opacity(0.6))
+                        .foregroundColor(.secondary)
                         .padding(.horizontal, 16)
                     
                     VStack(spacing: 0) {
@@ -127,7 +127,7 @@ struct ExperimentalFeaturesView: View {
                     
                     Text("Needs a relaunch. On: the sidebar rows can be dragged to reorder, but the tab bar shows a single SideStore group. Off: all tabs show in the tab bar.")
                         .font(.system(size: 13))
-                        .foregroundColor(Color.white.opacity(0.6))
+                        .foregroundColor(.secondary)
                         .padding(.horizontal, 16)
                 }
 
