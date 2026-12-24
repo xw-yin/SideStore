@@ -667,7 +667,7 @@ extension MinimuxerError {
         case .rwAfc:
             return NSLocalizedString("AFC was unable to manage files on the device.", comment: "")
         case .installApp(let message):
-            return NSLocalizedString("Unable to install the app: \(message)", comment: "")
+            return String(format: NSLocalizedString("Unable to install the app: %@", comment: ""), message)
         case .uninstallApp:
             return NSLocalizedString("Unable to uninstall the app", comment: "")
         case .createMisagent:
