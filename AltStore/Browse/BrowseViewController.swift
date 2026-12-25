@@ -166,6 +166,16 @@ class BrowseViewController: UICollectionViewController
         self.update()
     }
     
+    override func viewWillTransition(to size: CGSize, with coordinator: UIViewControllerTransitionCoordinator)
+    {
+        super.viewWillTransition(to: size, with: coordinator)
+        
+        coordinator.animate(alongsideTransition: nil) { [weak self] _ in
+            self?.cachedItemSizes.removeAll()
+            self?.collectionView.collectionViewLayout.invalidateLayout()
+        }
+    }
+    
     override func viewDidDisappear(_ animated: Bool) 
     {
         super.viewDidDisappear(animated)
@@ -613,15 +623,20 @@ extension BrowseViewController: UICollectionViewDelegateFlowLayout
     {
         let item = self.dataSource.item(at: indexPath)
         let itemID = item.globallyUniqueID ?? item.bundleIdentifier
+        
+        // Shared margin system (phone capped/symmetric); raw view margins include the
+        // landscape safe area and made the measured width narrower than the laid-out cell.
+        // Cache key includes the width so rotation doesn't reuse portrait sizes.
+        let (leftMargin, rightMargin) = UIView.contentMargins(from: self.view)
+        let insets = leftMargin + rightMargin
+        let cacheKey = "\(itemID)@\(collectionView.bounds.width - insets)"
 
-        if let previousSize = self.cachedItemSizes[itemID]
+        if let previousSize = self.cachedItemSizes[cacheKey]
         {
             return previousSize
         }
         
         self.dataSource.cellConfigurationHandler(self.prototypeCell, item, indexPath)
-        
-        let insets = (self.view.layoutMargins.left + self.view.layoutMargins.right)
 
         let widthConstraint = self.prototypeCell.contentView.widthAnchor.constraint(equalToConstant: collectionView.bounds.width - insets)
         widthConstraint.isActive = true
@@ -632,7 +647,7 @@ extension BrowseViewController: UICollectionViewDelegateFlowLayout
         self.prototypeCell.layoutIfNeeded()
         
         let itemSize = self.prototypeCell.contentView.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize)
-        self.cachedItemSizes[itemID] = itemSize
+        self.cachedItemSizes[cacheKey] = itemSize
         return itemSize
     }
     
