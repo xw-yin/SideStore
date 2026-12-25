@@ -135,7 +135,7 @@ public final class SideStoreRefreshService: NSObject {
     public static func performAutomaticRefresh(server: any RefreshServer) {
         Task {
             let success = await AutomaticRefreshManager.performForwardedAutomaticRefresh()
-            server.finish(success ? nil : "Automatic refresh did not complete.")
+            server.finish(success ? nil : NSLocalizedString("Automatic refresh did not complete.", comment: ""))
         }
     }
 }

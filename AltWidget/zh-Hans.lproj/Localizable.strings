@@ -22,3 +22,19 @@
 "AltWidget (Icon)" = "AltWidget（图标）";
 "View remaining days until SideStore expires." = "查看 SideStore 的剩余有效天数。";
 "Requires iOS 16 or later." = "需要 iOS 16 或更高版本。";
+
+/* Widget body (2026-12-25) */
+"Expired" = "已过期";
+"Expires in %@ " = "%@ 后到期";
+"day" = "天";
+"days" = "天";
+"Open SideStore" = "打开 SideStore";
+"Launch app to update widget" = "打开 App 以更新小组件";
+"1 day" = "1 天";
+"%@ days" = "%@ 天";
+"Expires in\n" = "到期剩余\n";
+"DAYS" = "天";
+"Unsupported iOS" = "iOS 版本不受支持";
+"Requires %@ or later" = "需要 %@ 或更高版本";
+"%lld days" = "%lld 天";
+"Expires in %lld " = "%lld 天后到期";

@@ -44,7 +44,7 @@ struct SettingsRowSection<Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(header.uppercased())
+            Text(NSLocalizedString(header, comment: "").uppercased())
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundColor(SettingsRowStyle.secondaryText)
                 .padding(.horizontal, 4)
@@ -56,7 +56,7 @@ struct SettingsRowSection<Content: View>: View {
             .cornerRadius(14)
 
             if let footer, !footer.isEmpty {
-                Text(footer)
+                Text(NSLocalizedString(footer, comment: ""))
                     .font(.system(size: 13))
                     .foregroundColor(footerColor)
                     .padding(.horizontal, 4)
@@ -91,7 +91,7 @@ struct SettingsRow: View {
                     .foregroundColor(SettingsRowStyle.primaryText)
                     .frame(width: 24)
             }
-            Text(title)
+            Text(NSLocalizedString(title, comment: ""))
                 .font(.system(size: 17, weight: .bold))
                 .foregroundColor(titleColor)
                 .lineLimit(1)

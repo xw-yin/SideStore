@@ -214,7 +214,7 @@ open class PersistentContainer: NSPersistentContainer, @unchecked Sendable {
     
     private func _progressivelyMigratePersistentStore(to model: NSManagedObjectModel, configuration: String?) throws {
         guard let description = self.persistentStoreDescriptions.first, let url = description.url else {
-            throw DatabaseError.migrationFailed(reason: "Unable to find a persistent store.")
+            throw DatabaseError.migrationFailed(reason: NSLocalizedString("Unable to find a persistent store.", comment: ""))
         }
         
         let sourceMetadata = try NSPersistentStoreCoordinator.metadataForPersistentStore(ofType: description.type, at: url, options: description.options)

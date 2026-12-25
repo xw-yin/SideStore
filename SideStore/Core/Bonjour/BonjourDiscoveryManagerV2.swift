@@ -18,7 +18,7 @@ struct ServiceTypeInfoV2: Identifiable, Hashable {
     let friendlyName: String?
     
     var displayName: String {
-        friendlyName ?? rawType
+        friendlyName.map { NSLocalizedString($0, comment: "") } ?? rawType
     }
     
     func hash(into hasher: inout Hasher) {
@@ -329,7 +329,7 @@ final class BonjourDiscoveryManagerV2: NSObject, ObservableObject {
                 connection.cancel()
                 self.activeConnection = nil
                 Task { @MainActor in
-                    self.resolveError = "Resolution failed: \(error.localizedDescription)"
+                    self.resolveError = String(format: NSLocalizedString("Resolution failed: %@", comment: ""), error.localizedDescription)
                     self.isSearching = false
                 }
             default:

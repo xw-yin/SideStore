@@ -529,7 +529,7 @@ final class AppManager: ObservableObject, @unchecked Sendable
         case .app:
             let parser = try InfoPlistParser(bundleURL: url)
             guard let bundleIdentifier = parser.bundleIdentifier, !bundleIdentifier.isEmpty else {
-                throw OperationError.invalidApp(reason: "Invalid Info.plist in app directory")
+                throw OperationError.invalidApp(reason: NSLocalizedString("Invalid Info.plist in app directory", comment: ""))
             }
             let appName = parser.displayName ?? parser.bundleName ?? url.lastPathComponent
             return (bundleIdentifier, appName)

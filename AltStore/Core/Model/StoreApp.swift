@@ -524,7 +524,7 @@ public class StoreApp: BaseEntity, Decodable
                 // Marketplace apps must provide build version.
                 guard version.buildVersion != nil else {
                     let codingPath = container.codingPath + [CodingKeys.versions as CodingKey] + [IndexCodingKey(intValue: index) as CodingKey]
-                    let context = DecodingError.Context(codingPath: codingPath, debugDescription: "Notarized apps must provide a build version.")
+                    let context = DecodingError.Context(codingPath: codingPath, debugDescription: NSLocalizedString("Notarized apps must provide a build version.", comment: ""))
                     throw DecodingError.keyNotFound(AppVersion.CodingKeys.buildVersion, context)
                 }
             }
@@ -725,8 +725,8 @@ public extension StoreApp
         guard Bundle.isBundledWithLiveContainer else { return }
 
         self.name = "LiveContainer"
-        self.developerName = "LiveContainer Team"
-        self.localizedDescription = "Run iOS apps without actually installing them!"
+        self.developerName = NSLocalizedString("LiveContainer Team", comment: "")
+        self.localizedDescription = NSLocalizedString("Run iOS apps without actually installing them!", comment: "")
         self.iconURL = URL(string: "https://raw.githubusercontent.com/LiveContainer/LiveContainer/main/screenshots/AppIcon1024.png")!
         self.sourceIdentifier = Source.altStoreIdentifier
     }
@@ -743,8 +743,8 @@ public extension StoreApp
         let app = StoreApp(context: context)
         app.name = "SideStore"
         app.bundleIdentifier = placeholderBundleId
-        app.developerName = "Side Team"
-        app.localizedDescription = "SideStore is an alternative App Store."
+        app.developerName = NSLocalizedString("Side Team", comment: "")
+        app.localizedDescription = NSLocalizedString("SideStore is an alternative App Store.", comment: "")
         app.iconURL = sideStoreAppIconURL        
         app.screenshotURLs = []
         app.sourceIdentifier = placeholderSourceID

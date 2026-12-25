@@ -53,7 +53,7 @@ struct AppIDsListView: View {
                         NavigationLink(destination: AppIDDetailView(appID: appID, viewModel: viewModel, presentingViewController: presentingViewController)) {
                             VStack(alignment: .leading, spacing: 4) {
                                 HStack {
-                                    Text(appID.name.isEmpty ? "App ID" : appID.name)
+                                    Text(appID.name.isEmpty ? NSLocalizedString("App ID", comment: "") : appID.name)
                                         .font(.headline)
                                         .foregroundColor(.primary)
                                     Spacer()

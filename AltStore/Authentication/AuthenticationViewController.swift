@@ -92,6 +92,7 @@ final class AuthenticationViewController: UIViewController
         NotificationCenter.default.addObserver(self, selector: #selector(AuthenticationViewController.textFieldDidChangeText(_:)), name: UITextField.textDidChangeNotification, object: self.appleIDTextField)
         NotificationCenter.default.addObserver(self, selector: #selector(AuthenticationViewController.textFieldDidChangeText(_:)), name: UITextField.textDidChangeNotification, object: self.passwordTextField)
         
+        self.localizeStoryboardTexts()
         self.update()
     }
     
@@ -123,6 +124,57 @@ final class AuthenticationViewController: UIViewController
             self.appleIDTextField.becomeFirstResponder()
         } else if self.appleIDTextField.isFirstResponder {
             self.passwordTextField.becomeFirstResponder()
+        }
+    }
+}
+
+
+// Storyboard .strings localization does not take effect when SideStore is
+// embedded in LiveContainer as a framework, so storyboard scenes localize
+// their static texts explicitly through Localizable.strings instead.
+extension UIViewController
+{
+    func localizeStoryboardTexts()
+    {
+        func walk(_ view: UIView)
+        {
+            if let label = view as? UILabel, let text = label.text, !text.isEmpty
+            {
+                label.text = NSLocalizedString(text, comment: "")
+            }
+            if let button = view as? UIButton, let title = button.title(for: .normal), !title.isEmpty
+            {
+                button.setTitle(NSLocalizedString(title, comment: ""), for: .normal)
+            }
+            if let segmented = view as? UISegmentedControl
+            {
+                for index in 0..<segmented.numberOfSegments
+                {
+                    if let title = segmented.titleForSegment(at: index), !title.isEmpty
+                    {
+                        segmented.setTitle(NSLocalizedString(title, comment: ""), forSegmentAt: index)
+                    }
+                }
+            }
+            if let textField = view as? UITextField, let placeholder = textField.placeholder, !placeholder.isEmpty
+            {
+                textField.placeholder = NSLocalizedString(placeholder, comment: "")
+            }
+            view.subviews.forEach(walk)
+        }
+        walk(self.view)
+        
+        if let title = self.navigationItem.title, !title.isEmpty
+        {
+            self.navigationItem.title = NSLocalizedString(title, comment: "")
+        }
+        if let title = self.navigationItem.leftBarButtonItem?.title, !title.isEmpty
+        {
+            self.navigationItem.leftBarButtonItem?.title = NSLocalizedString(title, comment: "")
+        }
+        if let title = self.navigationItem.rightBarButtonItem?.title, !title.isEmpty
+        {
+            self.navigationItem.rightBarButtonItem?.title = NSLocalizedString(title, comment: "")
         }
     }
 }

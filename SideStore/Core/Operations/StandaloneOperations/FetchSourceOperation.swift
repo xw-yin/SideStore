@@ -100,7 +100,7 @@ final class FetchSourceOperation: BaseStandaloneOperation<StandaloneOperationCon
                 } else if let data = data, let response = response {
                     continuation.resume(returning: (data, response))
                 } else {
-                    continuation.resume(throwing: OperationError.invalidResponse(reason: "\(URLError(.badServerResponse).localizedDescription): Server returned no data or response."))
+                    continuation.resume(throwing: OperationError.invalidResponse(reason: String(format: NSLocalizedString("%@: Server returned no data or response.", comment: ""), URLError(.badServerResponse).localizedDescription)))
                 }
             }
             dataTask.resume()
@@ -165,7 +165,7 @@ final class FetchSourceOperation: BaseStandaloneOperation<StandaloneOperationCon
             }
             
             let pathDescription = codingPath.map { $0.intValue?.description ?? $0.stringValue }.joined(separator: " > ")
-            let detailedMessage = "Decoding failed: \(debugDescription) at path: \(pathDescription)"
+            let detailedMessage = String(format: NSLocalizedString("Decoding failed: %@ at path: %@", comment: ""), debugDescription, pathDescription)
             
             throw NSError(domain: "io.sidestore.SideStore.DecodingError", code: 0, userInfo: [
                 NSLocalizedDescriptionKey: detailedMessage,

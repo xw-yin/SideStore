@@ -44,6 +44,7 @@ final class ErrorLogViewController: UITableViewController
     override func viewDidLoad()
     {
         super.viewDidLoad()
+        self.localizeStoryboardTexts()
         self.title = NSLocalizedString("Error Log", comment: "")
         self.navigationItem.title = NSLocalizedString("Error Log", comment: "")
         

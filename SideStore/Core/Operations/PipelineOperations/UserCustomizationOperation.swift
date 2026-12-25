@@ -41,7 +41,7 @@ final class UserCustomizationOperation: BasePipelineOperation<InstallAppOperatio
             debugLog("[UserCustomizationOperation] targetBundleIdentifier='\(context.targetBundleIdentifier)', authTeamID='\(teamID)', appendTeamID=\(context.appendTeamID)")
             guard !teamID.isEmpty else {
                 debugLog("[UserCustomizationOperation] FAILED: authTeamID is empty")
-                throw OperationError.invalidParameters("Active developer team identifier is missing.")
+                throw OperationError.invalidParameters(NSLocalizedString("Active developer team identifier is missing.", comment: ""))
             }
 
             // Fetch installed apps to detect existing installations by authoritative bundle ID

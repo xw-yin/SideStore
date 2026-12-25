@@ -26,7 +26,7 @@ final class UninstallAppOperation: BasePipelineOperation<InstallAppOperationCont
         
         let isSelfApp = await installedApp.managedObjectContext?.perform { installedApp.isSelfAppByResignedID } ?? false
         if isSelfApp {
-            throw OperationError.invalidParameters("SideStore cannot delete itself.")
+            throw OperationError.invalidParameters(NSLocalizedString("SideStore cannot delete itself.", comment: ""))
         }
         
         let resignedBundleIdentifier = await installedApp.managedObjectContext?.perform {

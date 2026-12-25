@@ -322,7 +322,7 @@ public final class StorageExplorerViewModel: ObservableObject {
                 }
             } catch {
                 Task { @MainActor in
-                    self.activeAlert = .error("Failed to delete \(item.name): \(error.localizedDescription)")
+                    self.activeAlert = .error(String(format: NSLocalizedString("Failed to delete %@: %@", comment: ""), item.name, error.localizedDescription))
                 }
             }
         }
@@ -344,7 +344,7 @@ public final class StorageExplorerViewModel: ObservableObject {
                 self.isSelectionMode = false
                 self.loadContents()
                 if !errors.isEmpty {
-                    self.activeAlert = .error("Errors deleting items:\n" + errors.joined(separator: "\n"))
+                    self.activeAlert = .error(NSLocalizedString("Errors deleting items:\n", comment: "") + errors.joined(separator: "\n"))
                 }
             }
         }
@@ -362,7 +362,7 @@ public final class StorageExplorerViewModel: ObservableObject {
                 }
             } catch {
                 Task { @MainActor in
-                    self.activeAlert = .error("Failed to rename \(item.name): \(error.localizedDescription)")
+                    self.activeAlert = .error(String(format: NSLocalizedString("Failed to rename %@: %@", comment: ""), item.name, error.localizedDescription))
                 }
             }
         }
@@ -404,7 +404,7 @@ public final class StorageExplorerViewModel: ObservableObject {
                 self.isSelectionMode = false
                 self.loadContents()
                 if !errors.isEmpty {
-                    self.activeAlert = .error("Errors renaming items:\n" + errors.joined(separator: "\n"))
+                    self.activeAlert = .error(NSLocalizedString("Errors renaming items:\n", comment: "") + errors.joined(separator: "\n"))
                 }
             }
         }
@@ -454,7 +454,7 @@ public final class StorageExplorerViewModel: ObservableObject {
                     self.pendingConflicts = conflicts
                     self.presentNextConflict()
                 } else if !copyErrors.isEmpty {
-                    self.activeAlert = .error("Errors copying items:\n" + copyErrors.joined(separator: "\n"))
+                    self.activeAlert = .error(NSLocalizedString("Errors copying items:\n", comment: "") + copyErrors.joined(separator: "\n"))
                 }
             }
         }
@@ -480,7 +480,7 @@ public final class StorageExplorerViewModel: ObservableObject {
         let destURL = conflict.destinationDirectory.appendingPathComponent(trimmed)
         if FileManager.default.fileExists(atPath: destURL.path) {
             // Name still conflicts!
-            self.activeAlert = .error("A file named “\(trimmed)” already exists in this folder. Please choose a different name.")
+            self.activeAlert = .error(String(format: NSLocalizedString("A file named “%@” already exists in this folder. Please choose a different name.", comment: ""), trimmed))
             return
         }
         

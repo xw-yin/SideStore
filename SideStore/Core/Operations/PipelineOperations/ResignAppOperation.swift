@@ -44,7 +44,7 @@ final class ResignAppOperation: BasePipelineOperation<InstallAppOperationContext
         
         let resignedAppURL = try await self.resignAppBundle(at: appBundleURL, team: team, certificate: certificate, profiles: Array(profiles.values))
         guard let resignedAppBundle = ALTApplication(fileURL: resignedAppURL) else {
-            throw OperationError.invalidApp(reason: "Could not load resigned app bundle at '\(resignedAppURL.lastPathComponent)'")
+            throw OperationError.invalidApp(reason: String(format: NSLocalizedString("Could not load resigned app bundle at '%@'", comment: ""), resignedAppURL.lastPathComponent))
         }
         
         self.debugLog("[ResignAppOperation] Resigned app \(self.context.bundleIdentifier) to \(resignedAppBundle.bundleIdentifier).")
@@ -78,7 +78,7 @@ final class ResignAppOperation: BasePipelineOperation<InstallAppOperationContext
         }
         
         guard let appBundle = ALTApplication(fileURL: appBundleURL) else {
-            throw OperationError.missingAppBundle(reason: "Could not load bundle at '\(appBundleURL.lastPathComponent)'")
+            throw OperationError.missingAppBundle(reason: String(format: NSLocalizedString("Could not load bundle at '%@'", comment: ""), appBundleURL.lastPathComponent))
         }
         let infoDictionary = appBundle.infoPlist
         
@@ -120,13 +120,13 @@ final class ResignAppOperation: BasePipelineOperation<InstallAppOperationContext
     
     private func prepare(_ appBundle: ALTApplication, bundleID identifier: String?, additionalInfoDictionaryValues: [String: Any] = [:], profiles: [String: ALTProvisioningProfile], appexBundleIds: [String: String]) throws {
         guard let identifier else {
-            throw OperationError.invalidParameters("Bundle is missing bundle identifier.")
+            throw OperationError.invalidParameters(NSLocalizedString("Bundle is missing bundle identifier.", comment: ""))
         }
         guard let profile = context.useMainProfile ? profiles.values.first : profiles[identifier] else {
-            throw OperationError.missingProvisioningProfile(reason: "No provisioning profile found for identifier '\(identifier)'.")
+            throw OperationError.missingProvisioningProfile(reason: String(format: NSLocalizedString("No provisioning profile found for identifier '%@'.", comment: ""), identifier))
         }
         guard var parser = try? InfoPlistParser(plistURL: appBundle.infoPlistURL) else {
-            throw OperationError.missingInfoPlist(reason: "Could not read Info.plist for bundle '\(identifier)'.")
+            throw OperationError.missingInfoPlist(reason: String(format: NSLocalizedString("Could not read Info.plist for bundle '%@'.", comment: ""), identifier))
         }
         var infoDictionary = parser.rawDictionary as [String: Any]
         

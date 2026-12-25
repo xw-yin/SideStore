@@ -69,7 +69,7 @@ struct CertificateRowView: View {
                 
                 (
                     Text("Keys: ").font(.system(size: 10))
-                    + Text(hasPrivateKey ? "public + private" : "public").font(.system(size: 10))
+                    + Text(LocalizedStringKey(hasPrivateKey ? "public + private" : "public")).font(.system(size: 10))
                 )
                 .foregroundColor(.secondary)
             }
@@ -83,7 +83,7 @@ struct CertificateRowView: View {
         .contextMenu {
             let isMasked = viewModel.isSerialMasked(for: cert)
             SwiftUI.Button { toggleReveal() } label: {
-                Label(isMasked ? "Reveal Details" : "Hide Details",
+                Label(LocalizedStringKey(isMasked ? "Reveal Details" : "Hide Details"),
                       systemImage: isMasked ? "eye" : "eye.slash")
             }
             if hasPrivateKey && !isActive {
@@ -185,7 +185,7 @@ private struct AdaptiveMenu<Content: View>: View {
         Menu {
             content()
         } label: {
-            Label(title, systemImage: systemImage)
+            Label(LocalizedStringKey(title), systemImage: systemImage)
         }
         #else
         content()

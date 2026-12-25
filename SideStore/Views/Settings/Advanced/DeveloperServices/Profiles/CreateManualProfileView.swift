@@ -55,9 +55,9 @@ struct CreateManualProfileView: View {
     var body: some View {
         NavigationView {
             Form {
-                Section(footer: Text(isManualConfiguration
+                Section(footer: Text(LocalizedStringKey(isManualConfiguration
                     ? "Manually select which signing certificates and test devices are authorized."
-                    : "Apple automatically provisions active certificates and devices for this App ID and platform.")) {
+                    : "Apple automatically provisions active certificates and devices for this App ID and platform."))) {
 
                     if viewModel.appIDs.isEmpty {
                         if viewModel.isLoading {

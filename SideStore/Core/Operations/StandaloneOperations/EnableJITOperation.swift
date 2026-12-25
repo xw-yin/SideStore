@@ -152,7 +152,7 @@ func enableJITSideJITServer(serverURL: URL, bundleIdentifier: String, appName: S
 
     guard let dataString = String(data: data, encoding: .utf8) else {
         debugLog("[EnableJITOperation] SideJITServer returned non-UTF8 response data (size: \(data.count) bytes)")
-        throw SideJITServerErrorType.other("Invalid response data")
+        throw SideJITServerErrorType.other(NSLocalizedString("Invalid response data", comment: ""))
     }
 
     debugLog("[EnableJITOperation] SideJITServer response: '\(dataString)'")

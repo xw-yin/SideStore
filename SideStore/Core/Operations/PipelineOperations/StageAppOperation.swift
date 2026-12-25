@@ -38,7 +38,7 @@ final class StageAppOperation: BasePipelineOperation<InstallAppOperationContext,
         
         guard let appBundle = self.context.targetAppBundle else {
             if let installedApp = self.context.installedApp {
-                throw OperationError.missingAppBundle(reason: "Could not find or load app bundle for '\(installedApp.name)'. Please reinstall or refresh the app.")
+                throw OperationError.missingAppBundle(reason: String(format: NSLocalizedString("Could not find or load app bundle for '%@'. Please reinstall or refresh the app.", comment: ""), installedApp.name))
             } else {
                 throw OperationError.invalidParameters("StageAppOperation: context.appBundle is nil")
             }
@@ -73,7 +73,7 @@ final class StageAppOperation: BasePipelineOperation<InstallAppOperationContext,
         debugLog("[StageAppOperation] Successfully copied app bundle to destination.")
         
         guard let stagedAppBundle = ALTApplication(fileURL: destinationURL) else {
-            throw OperationError.missingAppBundle(reason: "Could not load staged app bundle at '\(destinationURL.lastPathComponent)'")
+            throw OperationError.missingAppBundle(reason: String(format: NSLocalizedString("Could not load staged app bundle at '%@'", comment: ""), destinationURL.lastPathComponent))
         }
         
         self.context.targetAppBundle = stagedAppBundle

@@ -22,6 +22,7 @@ final class LicensesViewController: UIViewController
     override func viewDidLoad()
     {
         super.viewDidLoad()
+        self.localizeStoryboardTexts()
         
         let appearance = UINavigationBarAppearance()
         appearance.configureWithDefaultBackground()

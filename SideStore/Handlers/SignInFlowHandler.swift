@@ -486,9 +486,9 @@ class SignInFlowHandler: AnyObject, SignInHandler, AnisetteServerHandler {
             let initialCount = revokeVC.getSelectedCertificates().count
             let initialTitle: String
             if isPaid {
-                initialTitle = (initialCount == 0) ? "Continue Without Revoking" : "Revoke Selected (\(initialCount))"
+                initialTitle = (initialCount == 0) ? NSLocalizedString("Continue Without Revoking", comment: "") : String(format: NSLocalizedString("Revoke Selected (%d)", comment: ""), initialCount)
             } else {
-                initialTitle = "Revoke"
+                initialTitle = NSLocalizedString("Revoke", comment: "")
             }
             let actionStyle: UIAlertAction.Style = (isPaid && initialCount == 0) ? .default : .destructive
             let revokeAction = UIAlertAction(title: initialTitle, style: actionStyle) { _ in

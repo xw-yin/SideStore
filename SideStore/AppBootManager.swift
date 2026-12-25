@@ -164,7 +164,7 @@ public final class AppBootManager: @unchecked Sendable {
             }
             group.addTask {
                 try await Task.sleep(nanoseconds: UInt64(Self.minimuxerStartupTimeout * 1_000_000_000))
-                throw OperationError.notReachable(reason: "Timed out after \(Int(Self.minimuxerStartupTimeout))s waiting for minimuxer to start. The previous startup may have stalled while the app was in the background; please try again.")
+                throw OperationError.notReachable(reason: String(format: NSLocalizedString("Timed out after %llds waiting for minimuxer to start. The previous startup may have stalled while the app was in the background; please try again.", comment: ""), Int(Self.minimuxerStartupTimeout)))
             }
             _ = try await group.next()
             group.cancelAll()
@@ -272,7 +272,7 @@ public final class AppBootManager: @unchecked Sendable {
 
         guard let pairingFile = getSavedPairingFile() else {
             needsPairingPrompt = true
-            throw OperationError.invalidPairingFile(reason: "No saved pairing file found")
+            throw OperationError.invalidPairingFile(reason: NSLocalizedString("No saved pairing file found", comment: ""))
         }
 
         let startup = makeMinimuxerStartup(pairingFile: pairingFile)

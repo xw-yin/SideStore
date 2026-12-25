@@ -48,7 +48,7 @@ struct AppGroupsListView: View {
                         }
                         .padding(.vertical, 8)
                     } else {
-                        Text(searchText.isEmpty ? "No App Groups found on Developer Portal." : "No matching App Groups found.")
+                        Text(LocalizedStringKey(searchText.isEmpty ? "No App Groups found on Developer Portal." : "No matching App Groups found."))
                             .foregroundColor(.secondary)
                             .font(.subheadline)
                     }
@@ -60,7 +60,7 @@ struct AppGroupsListView: View {
                         } label: {
                             VStack(alignment: .leading, spacing: 4) {
                                 HStack {
-                                    Text(group.name.isEmpty ? "App Group" : group.name)
+                                    Text(group.name.isEmpty ? NSLocalizedString("App Group", comment: "") : group.name)
                                         .font(.headline)
                                         .foregroundColor(.primary)
                                     Spacer()

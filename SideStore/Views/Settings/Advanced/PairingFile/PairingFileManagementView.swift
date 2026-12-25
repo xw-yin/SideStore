@@ -152,7 +152,7 @@ struct PairingFileManagementView: View {
                             .font(.system(size: 22))
                             .foregroundColor(proto == .rppairing ? .cyan : .green)
 
-                        Text(proto == .rppairing ? "Remote Pairing File" : "Lockdown Pairing File")
+                        Text(LocalizedStringKey(proto == .rppairing ? "Remote Pairing File" : "Lockdown Pairing File"))
                             .font(.headline)
 
                         Spacer()
@@ -218,7 +218,7 @@ struct PairingFileManagementView: View {
                     if let id = remoteRP?.identifier, !id.isEmpty {
                         identifierRow(label: "Identifier", value: id, fieldKey: "rp_identifier")
                     }
-                    infoRow(label: "Key Material", value: (remoteRP?.publicKey != nil && remoteRP?.privateKey != nil) ? "Public & Private Keys OK" : "Incomplete Keys")
+                    infoRow(label: "Key Material", value: (remoteRP?.publicKey != nil && remoteRP?.privateKey != nil) ? NSLocalizedString("Public & Private Keys OK", comment: "") : NSLocalizedString("Incomplete Keys", comment: ""))
                 } else {
                     if let sysBUID = lockdown?.systemBUID, !sysBUID.isEmpty {
                         identifierRow(label: "SystemBUID", value: sysBUID, fieldKey: "lockdown_sysbuid")
@@ -250,7 +250,7 @@ struct PairingFileManagementView: View {
                             .font(.system(size: 22))
                             .foregroundColor(.secondary)
 
-                        Text(proto == .rppairing ? "Remote Pairing File" : "Lockdown Pairing File")
+                        Text(LocalizedStringKey(proto == .rppairing ? "Remote Pairing File" : "Lockdown Pairing File"))
                             .font(.headline)
                             .foregroundColor(.primary)
 

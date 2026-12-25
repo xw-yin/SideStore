@@ -41,7 +41,7 @@ struct CertificatesPortalListView: View {
                         }
                         .padding(.vertical, 8)
                     } else {
-                        Text(searchText.isEmpty ? "No certificates found on Developer Portal." : "No matching certificates found.")
+                        Text(LocalizedStringKey(searchText.isEmpty ? "No certificates found on Developer Portal." : "No matching certificates found."))
                             .foregroundColor(.secondary)
                             .font(.subheadline)
                     }

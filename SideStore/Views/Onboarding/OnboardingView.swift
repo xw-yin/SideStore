@@ -262,7 +262,7 @@ private struct PairingFileStep: View {
                 #endif
 
                 if let errorMessage {
-                    Text(errorMessage)
+                    Text(LocalizedStringKey(errorMessage))
                         .font(.footnote)
                         .foregroundColor(.red)
                         .multilineTextAlignment(.center)
@@ -417,7 +417,7 @@ private struct LocalDevVPNStep: View {
                         HStack(spacing: 6) {
                             Image(systemName: "exclamationmark.triangle.fill")
                                 .foregroundColor(.orange)
-                            Text(errorMessage)
+                            Text(LocalizedStringKey(errorMessage))
                                 .font(.footnote)
                                 .foregroundColor(.secondary)
                         }
@@ -609,7 +609,7 @@ private struct AppleIDStep: View {
                 .padding(.horizontal, 32)
 
                 if let errorMessage {
-                    Text(errorMessage)
+                    Text(LocalizedStringKey(errorMessage))
                         .font(.footnote)
                         .foregroundColor(.red)
                         .multilineTextAlignment(.center)

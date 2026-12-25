@@ -76,7 +76,7 @@ struct CodeResourcesViewer: View {
                     InfoRow(label: "Total Sealed Files", value: "\(entries.count)")
                     InfoRow(label: "Signing Rules", value: "\(rules.count)")
                     let hasV2 = rawPlist?["files2"] != nil
-                    InfoRow(label: "Format Version", value: hasV2 ? "Version 2 (SHA-256)" : "Version 1 (SHA-1)")
+                    InfoRow(label: "Format Version", value: hasV2 ? NSLocalizedString("Version 2 (SHA-256)", comment: "") : NSLocalizedString("Version 1 (SHA-1)", comment: ""))
                 }
 
                 Section {
@@ -133,7 +133,7 @@ struct CodeResourcesViewer: View {
                 } else {
                     Section(header: Text("Sealed Files (\(filteredEntries.count))")) {
                         if filteredEntries.isEmpty {
-                            Text(entries.isEmpty ? "No sealed files found" : "No files matching '\(searchQuery)'")
+                            Text(entries.isEmpty ? NSLocalizedString("No sealed files found", comment: "") : String(format: NSLocalizedString("No files matching '%@'", comment: ""), searchQuery))
                                 .font(.subheadline)
                                 .foregroundColor(.secondary)
                         } else {
@@ -246,7 +246,7 @@ struct CodeResourcesViewer: View {
 
     private func loadCodeResources() {
         guard let data = try? Data(contentsOf: url) else {
-            self.parseError = "Unable to read file contents at \(url.path)."
+            self.parseError = String(format: NSLocalizedString("Unable to read file contents at %@.", comment: ""), url.path)
             self.isLoaded = true
             return
         }
@@ -256,7 +256,7 @@ struct CodeResourcesViewer: View {
         }
 
         guard let plist = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil) as? [String: any Sendable] else {
-            self.parseError = "Could not decode file as a property list."
+            self.parseError = NSLocalizedString("Could not decode file as a property list.", comment: "")
             self.isLoaded = true
             return
         }
@@ -336,7 +336,7 @@ struct CodeResourcesViewer: View {
         #if !os(tvOS)
         UIPasteboard.general.string = textToCopy
         #endif
-        self.toastMessage = "Copied \(entry.path.components(separatedBy: "/").last ?? entry.path) to clipboard"
+        self.toastMessage = String(format: NSLocalizedString("Copied %@ to clipboard", comment: ""), (entry.path.components(separatedBy: "/").last ?? entry.path))
         withAnimation {
             self.isShowingToast = true
         }

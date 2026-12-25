@@ -22,6 +22,12 @@ final class SelectTeamViewController: UITableViewController
     }
     #endif
     
+    override func viewDidLoad()
+    {
+        super.viewDidLoad()
+        self.localizeStoryboardTexts()
+    }
+    
     override func numberOfSections(in tableView: UITableView) -> Int {
         return 1
     }

@@ -86,7 +86,7 @@ class DeveloperServicesViewModel: ObservableObject {
         do {
             _ = try await DeveloperPortalProxy.shared.revokeCertificate(certificate)
             self.certificates.removeAll { $0.serialNumber == certificate.serialNumber }
-            self.showToastMessage("Revoked certificate '\(certificate.name)'")
+            self.showToastMessage(String(format: NSLocalizedString("Revoked certificate '%@'", comment: ""), certificate.name))
             return true
         } catch {
             debugLog("[DeveloperServices] revokeCertificate failed: \(error)")
@@ -210,7 +210,7 @@ class DeveloperServicesViewModel: ObservableObject {
 
     func updateProfile(_ profile: ALTListedProvisioningProfile, name: String, appIDId: String, certificateIDs: [String], deviceIDs: [String], type: ALTProfileType? = nil, presentingViewController: UIViewController? = nil) async -> Bool {
         guard let profileID = profile.identifier else {
-            self.errorMessage = "Profile identifier missing"
+            self.errorMessage = NSLocalizedString("Profile identifier missing", comment: "")
             return false
         }
         self.isActionLoading = true
@@ -246,7 +246,7 @@ class DeveloperServicesViewModel: ObservableObject {
 
     func downloadProfile(profile: ALTListedProvisioningProfile) async -> ALTProvisioningProfile? {
         guard let profileID = profile.identifier else {
-            self.errorMessage = "Profile identifier missing"
+            self.errorMessage = NSLocalizedString("Profile identifier missing", comment: "")
             return nil
         }
         self.isActionLoading = true
@@ -263,7 +263,7 @@ class DeveloperServicesViewModel: ObservableObject {
 
     func deleteProfile(_ profile: ALTListedProvisioningProfile, presentingViewController: UIViewController? = nil) async -> Bool {
         guard let profileID = profile.identifier else {
-            self.errorMessage = "Profile identifier is missing"
+            self.errorMessage = NSLocalizedString("Profile identifier is missing", comment: "")
             return false
         }
         self.isActionLoading = true

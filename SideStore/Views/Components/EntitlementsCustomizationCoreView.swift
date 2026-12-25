@@ -207,7 +207,7 @@ public struct EntitlementsCustomizationCoreView: View {
         HStack(spacing: 6) {
             Image(systemName: viewModel.teamType == .free ? "person.crop.circle" : "star.circle.fill")
                 .font(.system(size: 11, weight: .semibold))
-            Text(viewModel.teamType == .free ? "Free Account" : "Paid Developer")
+            Text(LocalizedStringKey(viewModel.teamType == .free ? "Free Account" : "Paid Developer"))
                 .font(.system(size: 11, weight: .semibold))
         }
         .foregroundColor(viewModel.teamType == .free ? Color.orange : Color.green)
@@ -274,7 +274,7 @@ public struct EntitlementsCustomizationCoreView: View {
                                 .font(.system(size: 14, weight: .semibold))
                                 .foregroundColor(.primary)
 
-                            Text(viewModel.currentTarget?.isExtension == true ? "Extension" : "Main App")
+                            Text(LocalizedStringKey(viewModel.currentTarget?.isExtension == true ? "Extension" : "Main App"))
                                 .font(.system(size: 10, weight: .semibold))
                                 .padding(.horizontal, 6)
                                 .padding(.vertical, 2)
@@ -412,7 +412,7 @@ public struct EntitlementsCustomizationCoreView: View {
                         }
 
                         if !isAllowed {
-                            Text("Unsupported on \(viewModel.teamType.displayName)")
+                            Text(String(format: NSLocalizedString("Unsupported on %@", comment: ""), NSLocalizedString(viewModel.teamType.displayName, comment: "")))
                                 .font(.system(size: 9, weight: .bold))
                                 .foregroundColor(.orange)
                                 .padding(.horizontal, 6)
@@ -423,7 +423,7 @@ public struct EntitlementsCustomizationCoreView: View {
                     }
 
                     if let known = Entitlement.allKnown.first(where: { $0.id == entry.key }) {
-                        Text(known.displayName)
+                        Text(LocalizedStringKey(known.displayName))
                             .font(.system(size: 12, weight: .medium))
                             .foregroundColor(.secondary)
                     }
@@ -571,7 +571,7 @@ public struct EntitlementsCustomizationCoreView: View {
         return HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
-                    Text(entitlement.displayName)
+                    Text(LocalizedStringKey(entitlement.displayName))
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundColor(.primary)
 

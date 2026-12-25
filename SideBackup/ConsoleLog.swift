@@ -15,11 +15,9 @@ enum SideBackupError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .appGroupNotConfigured(let expected):
-            return "App Group is not configured. Bundle has no AppGroups entitlement containing '\(expected)'. " +
-                   "SideBackup was likely not resigned with the SideStore App Group entitlement."
+            return String(format: NSLocalizedString("App Group is not configured. Bundle has no AppGroups entitlement containing '%@'. SideBackup was likely not resigned with the SideStore App Group entitlement.", comment: ""), expected)
         case .appGroupContainerUnresolvable(let group):
-            return "Could not resolve container URL for App Group '\(group)'. " +
-                   "The provisioning profile may be missing the App Group entitlement."
+            return String(format: NSLocalizedString("Could not resolve container URL for App Group '%@'. The provisioning profile may be missing the App Group entitlement.", comment: ""), group)
         }
     }
 }

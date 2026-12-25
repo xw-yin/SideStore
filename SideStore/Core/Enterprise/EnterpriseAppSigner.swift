@@ -67,7 +67,7 @@ struct EnterpriseAppSigner: Sendable {
 
     func signApp(at appURL: URL, provisioningProfiles profiles: [ALTProvisioningProfile]) async throws {
         guard let appBundle = ALTApplication(fileURL: appURL) else {
-            throw SignerError.invalidApp(cause: "Failed to parse app bundle at \(appURL.path)")
+            throw SignerError.invalidApp(cause: String(format: NSLocalizedString("Failed to parse app bundle at %@", comment: ""), appURL.path))
         }
 
         func profile(for app: ALTApplication) -> ALTProvisioningProfile? {
@@ -95,7 +95,7 @@ struct EnterpriseAppSigner: Sendable {
 
             let plist = try PropertyListSerialization.data(fromPropertyList: entitlements, format: .xml, options: 0)
             guard let xml = String(data: plist, encoding: .utf8) else {
-                throw SignerError.unknown(cause: "Failed to encode entitlements for \(app.bundleIdentifier)")
+                throw SignerError.unknown(cause: String(format: NSLocalizedString("Failed to encode entitlements for %@", comment: ""), app.bundleIdentifier))
             }
             entitlementsByURL[app.fileURL.resolvingSymlinksInPath()] = xml
 
