@@ -65,12 +65,12 @@ struct BonjourDiscoveryView: View {
                         SwiftUI.Button {
                             viewModel.domainGroupByFirstLetter = false
                         } label: {
-                            Label(LocalizedStringKey("None", systemImage: !viewModel.domainGroupByFirstLetter ? "checkmark" : ""))
+                            Label(LocalizedStringKey("None"), systemImage: !viewModel.domainGroupByFirstLetter ? "checkmark" : "")
                         }
                         SwiftUI.Button {
                             viewModel.domainGroupByFirstLetter = true
                         } label: {
-                            Label(LocalizedStringKey("First Letter", systemImage: viewModel.domainGroupByFirstLetter ? "checkmark" : ""))
+                            Label(LocalizedStringKey("First Letter"), systemImage: viewModel.domainGroupByFirstLetter ? "checkmark" : "")
                         }
                     } label: {
                         Label("Group By", systemImage: "rectangle.3.group")
@@ -743,12 +743,12 @@ struct ServiceDetailView: View {
                     SwiftUI.Button {
                         viewModel.sortAddressesV4First = true
                     } label: {
-                        Label(LocalizedStringKey("IPv4 First", systemImage: viewModel.sortAddressesV4First ? "checkmark" : ""))
+                        Label(LocalizedStringKey("IPv4 First"), systemImage: viewModel.sortAddressesV4First ? "checkmark" : "")
                     }
                     SwiftUI.Button {
                         viewModel.sortAddressesV4First = false
                     } label: {
-                        Label(LocalizedStringKey("IPv6 First", systemImage: !viewModel.sortAddressesV4First ? "checkmark" : ""))
+                        Label(LocalizedStringKey("IPv6 First"), systemImage: !viewModel.sortAddressesV4First ? "checkmark" : "")
                     }
                 } label: {
                     Image(systemName: "arrow.up.arrow.down")

@@ -412,7 +412,7 @@ public struct EntitlementsCustomizationCoreView: View {
                         }
 
                         if !isAllowed {
-                            Text("Unsupported on \(NSLocalizedString(viewModel.teamType.displayName, comment: \"\"))")
+                            Text(String(format: NSLocalizedString("Unsupported on %@", comment: ""), NSLocalizedString(viewModel.teamType.displayName, comment: "")))
                                 .font(.system(size: 9, weight: .bold))
                                 .foregroundColor(.orange)
                                 .padding(.horizontal, 6)

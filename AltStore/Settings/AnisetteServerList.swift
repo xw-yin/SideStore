@@ -377,7 +377,7 @@ struct AnisetteServersView: View {
                             SwiftUI.Button {
                                 viewModel.toggleHide(item: item)
                             } label: {
-                                Label(LocalizedStringKey(item.isHidden ? "Unhide" : "Hide", systemImage: item.isHidden ? "eye" : "eye.slash"))
+                                Label(LocalizedStringKey(item.isHidden ? "Unhide" : "Hide"), systemImage: item.isHidden ? "eye" : "eye.slash")
                             }
                             .tint(item.isHidden ? .blue : .orange)
                         }
@@ -616,7 +616,7 @@ struct AnisetteServersView: View {
                         SwiftUI.Button {
                             viewModel.showHiddenServers.toggle()
                         } label: {
-                            Label(LocalizedStringKey(viewModel.showHiddenServers ? "Hide Hidden" : "Show Hidden", systemImage: viewModel.showHiddenServers ? "eye.slash" : "eye"))
+                            Label(LocalizedStringKey(viewModel.showHiddenServers ? "Hide Hidden" : "Show Hidden"), systemImage: viewModel.showHiddenServers ? "eye.slash" : "eye")
                         }
                     }
 

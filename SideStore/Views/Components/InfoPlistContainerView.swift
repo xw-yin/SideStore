@@ -326,7 +326,7 @@ struct InfoPlistRawXMLView: View {
                             isWrapped.toggle()
                         }
                     } label: {
-                        Label(LocalizedStringKey(isWrapped ? "Wrap: On" : "Wrap: Off", systemImage: isWrapped ? "text.alignleft" : "text.chevron.right"))
+                        Label(LocalizedStringKey(isWrapped ? "Wrap: On" : "Wrap: Off"), systemImage: isWrapped ? "text.alignleft" : "text.chevron.right")
                             .font(.footnote)
                     }
                     .buttonStyle(.bordered)
@@ -343,7 +343,7 @@ struct InfoPlistRawXMLView: View {
                             }
                         }
                     } label: {
-                        Label(LocalizedStringKey(isCopied ? "Copied!" : "Copy XML", systemImage: isCopied ? "checkmark" : "doc.on.doc"))
+                        Label(LocalizedStringKey(isCopied ? "Copied!" : "Copy XML"), systemImage: isCopied ? "checkmark" : "doc.on.doc")
                             .font(.footnote)
                     }
                     .buttonStyle(.borderedProminent)
@@ -417,7 +417,7 @@ struct InfoPlistRawView: View {
                             isWrapped.toggle()
                         }
                     } label: {
-                        Label(LocalizedStringKey(isWrapped ? "Wrap: On" : "Wrap: Off", systemImage: isWrapped ? "text.alignleft" : "text.chevron.right"))
+                        Label(LocalizedStringKey(isWrapped ? "Wrap: On" : "Wrap: Off"), systemImage: isWrapped ? "text.alignleft" : "text.chevron.right")
                             .font(.footnote)
                     }
                     .buttonStyle(.bordered)
@@ -434,7 +434,7 @@ struct InfoPlistRawView: View {
                             }
                         }
                     } label: {
-                        Label(LocalizedStringKey(isCopied ? "Copied!" : "Copy JSON", systemImage: isCopied ? "checkmark" : "doc.on.doc"))
+                        Label(LocalizedStringKey(isCopied ? "Copied!" : "Copy JSON"), systemImage: isCopied ? "checkmark" : "doc.on.doc")
                             .font(.footnote)
                     }
                     .buttonStyle(.borderedProminent)
