@@ -121,7 +121,7 @@ public func getBriefInfo(for data: Data?) -> CertificateBriefInfo? {
     let validUntilStr = untilDate != nil ? formatter.string(from: untilDate!) : "N/A"
     
     let issuerDN = parseDN(issuerItem.data)
-    var typeStr = "Developer Certificate"
+    var typeStr = NSLocalizedString("Developer Certificate", comment: "")
     
     var subjectDN = ""
     if let subjectItem = parseASN1TLV(tbsSeq.data, offset: &innerOffset) {
@@ -129,9 +129,9 @@ public func getBriefInfo(for data: Data?) -> CertificateBriefInfo? {
     }
     
     if subjectDN.contains("Root") || issuerDN.contains("Root") {
-        typeStr = "Root CA"
+        typeStr = NSLocalizedString("Root CA", comment: "")
     } else if subjectDN.contains("Authority") || subjectDN.contains("Relations") || issuerDN.contains("Authority") {
-        typeStr = "Intermediate CA"
+        typeStr = NSLocalizedString("Intermediate CA", comment: "")
     }
     
     return CertificateBriefInfo(validFrom: validFromStr, validUntil: validUntilStr, type: typeStr)
@@ -196,13 +196,13 @@ public func parseDN(_ data: Data) -> String {
 
 public func friendlyOIDLabel(_ oid: String) -> String {
     switch oid {
-    case "85.4.3": return "Common Name"
-    case "85.4.6": return "Country"
-    case "85.4.7": return "Locality"
-    case "85.4.8": return "State"
-    case "85.4.10": return "Organization"
-    case "85.4.11": return "Organizational Unit"
-    case "42.134.72.134.247.13.1.9.1": return "Email"
+    case "85.4.3": return NSLocalizedString("Common Name", comment: "")
+    case "85.4.6": return NSLocalizedString("Country", comment: "")
+    case "85.4.7": return NSLocalizedString("Locality", comment: "")
+    case "85.4.8": return NSLocalizedString("State", comment: "")
+    case "85.4.10": return NSLocalizedString("Organization", comment: "")
+    case "85.4.11": return NSLocalizedString("Organizational Unit", comment: "")
+    case "42.134.72.134.247.13.1.9.1": return NSLocalizedString("Email", comment: "")
     default: return oid
     }
 }

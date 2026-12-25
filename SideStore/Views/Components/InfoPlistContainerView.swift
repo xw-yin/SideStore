@@ -20,22 +20,22 @@ struct PlistNode: Identifiable {
     static func parse(key: String, value: Any) -> PlistNode {
         if let dict = value as? [String: any Sendable] {
             let sortedChildren = dict.keys.sorted().map { parse(key: $0, value: dict[$0]!) }
-            return PlistNode(key: key, value: nil, typeInfo: "Dictionary (\(dict.count) keys)", children: sortedChildren)
+            return PlistNode(key: key, value: nil, typeInfo: String(format: NSLocalizedString("Dictionary (%lld keys)", comment: ""), dict.count), children: sortedChildren)
         } else if let dict = value as? [String: Any] {
             let sortedChildren = dict.keys.sorted().map { parse(key: $0, value: dict[$0]!) }
-            return PlistNode(key: key, value: nil, typeInfo: "Dictionary (\(dict.count) keys)", children: sortedChildren)
+            return PlistNode(key: key, value: nil, typeInfo: String(format: NSLocalizedString("Dictionary (%lld keys)", comment: ""), dict.count), children: sortedChildren)
         } else if let array = value as? [any Sendable] {
-            let children = array.enumerated().map { parse(key: "Index \($0)", value: $1) }
-            return PlistNode(key: key, value: nil, typeInfo: "Array (\(array.count) items)", children: children)
+            let children = array.enumerated().map { parse(key: String(format: NSLocalizedString("Index %lld", comment: ""), $0), value: $1) }
+            return PlistNode(key: key, value: nil, typeInfo: String(format: NSLocalizedString("Array (%lld items)", comment: ""), array.count), children: children)
         } else if let array = value as? [Any] {
-            let children = array.enumerated().map { parse(key: "Index \($0)", value: $1) }
-            return PlistNode(key: key, value: nil, typeInfo: "Array (\(array.count) items)", children: children)
+            let children = array.enumerated().map { parse(key: String(format: NSLocalizedString("Index %lld", comment: ""), $0), value: $1) }
+            return PlistNode(key: key, value: nil, typeInfo: String(format: NSLocalizedString("Array (%lld items)", comment: ""), array.count), children: children)
         } else if let data = value as? Data {
             let hex = data.map { String(format: "%02x", $0) }.joined()
-            return PlistNode(key: key, value: hex, typeInfo: "Data (\(data.count) bytes)", children: nil)
+            return PlistNode(key: key, value: hex, typeInfo: String(format: NSLocalizedString("Data (%lld bytes)", comment: ""), data.count), children: nil)
         } else if let date = value as? Date {
             let str = ISO8601DateFormatter().string(from: date)
-            return PlistNode(key: key, value: str, typeInfo: "Date", children: nil)
+            return PlistNode(key: key, value: str, typeInfo: NSLocalizedString("Date", comment: ""), children: nil)
         } else {
             let typeStr: String
             if value is Bool {
@@ -326,7 +326,7 @@ struct InfoPlistRawXMLView: View {
                             isWrapped.toggle()
                         }
                     } label: {
-                        Label(isWrapped ? "Wrap: On" : "Wrap: Off", systemImage: isWrapped ? "text.alignleft" : "text.chevron.right")
+                        Label(LocalizedStringKey(isWrapped ? "Wrap: On" : "Wrap: Off", systemImage: isWrapped ? "text.alignleft" : "text.chevron.right"))
                             .font(.footnote)
                     }
                     .buttonStyle(.bordered)
@@ -343,7 +343,7 @@ struct InfoPlistRawXMLView: View {
                             }
                         }
                     } label: {
-                        Label(isCopied ? "Copied!" : "Copy XML", systemImage: isCopied ? "checkmark" : "doc.on.doc")
+                        Label(LocalizedStringKey(isCopied ? "Copied!" : "Copy XML", systemImage: isCopied ? "checkmark" : "doc.on.doc"))
                             .font(.footnote)
                     }
                     .buttonStyle(.borderedProminent)
@@ -417,7 +417,7 @@ struct InfoPlistRawView: View {
                             isWrapped.toggle()
                         }
                     } label: {
-                        Label(isWrapped ? "Wrap: On" : "Wrap: Off", systemImage: isWrapped ? "text.alignleft" : "text.chevron.right")
+                        Label(LocalizedStringKey(isWrapped ? "Wrap: On" : "Wrap: Off", systemImage: isWrapped ? "text.alignleft" : "text.chevron.right"))
                             .font(.footnote)
                     }
                     .buttonStyle(.bordered)
@@ -434,7 +434,7 @@ struct InfoPlistRawView: View {
                             }
                         }
                     } label: {
-                        Label(isCopied ? "Copied!" : "Copy JSON", systemImage: isCopied ? "checkmark" : "doc.on.doc")
+                        Label(LocalizedStringKey(isCopied ? "Copied!" : "Copy JSON", systemImage: isCopied ? "checkmark" : "doc.on.doc"))
                             .font(.footnote)
                     }
                     .buttonStyle(.borderedProminent)
@@ -688,7 +688,7 @@ struct SemanticValueRow: View {
     
     var body: some View {
         HStack {
-            Text(label)
+            Text(LocalizedStringKey(label))
                 .font(.subheadline)
                 .foregroundColor(.secondary)
             Spacer()

@@ -253,7 +253,7 @@ final class PairingFileManager: NSObject {
               let plist = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil) as? [String: Any],
               !plist.isEmpty
         else {
-            throw PairingError.invalidPlist("The file could not be parsed as a property list (plist).")
+            throw PairingError.invalidPlist(NSLocalizedString("The file could not be parsed as a property list (plist).", comment: ""))
         }
         // Must stay in sync with minimuxer's PairingFile.swift required keys.
         let lockdownKeys: Set<String> = [
@@ -274,7 +274,7 @@ final class PairingFileManager: NSObject {
             guard !subset.isEmpty else { continue }
             let subsetData = try PropertyListSerialization.data(fromPropertyList: subset, format: .xml, options: 0)
             guard let subsetContent = String(data: subsetData, encoding: .utf8) else {
-                throw PairingError.unreadable("UTF-8 encoding failed")
+                throw PairingError.unreadable(NSLocalizedString("UTF-8 encoding failed", comment: ""))
             }
             // Validate before writing: a subset missing required keys is a bug, fail loudly.
             _ = try PairingFileParser.parse(content: subsetContent, preferred: mode)

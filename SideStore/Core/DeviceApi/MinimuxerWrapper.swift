@@ -262,7 +262,7 @@ enum MinimuxerStatus: Equatable {
 public func ensureMinimuxerReady() async throws {
     if CellularRefreshManager.shared.isEnabled && UserDefaults.standard.enableEMPforWireguard {
         throw OperationError.invalidVPN(
-            reason: "WireGuard VPN is not supported with Cellular Refresh because iOS pauses the WireGuard tunnel when cellular data is toggled off."
+            reason: NSLocalizedString("WireGuard VPN is not supported with Cellular Refresh because iOS pauses the WireGuard tunnel when cellular data is toggled off.", comment: "")
         )
     }
     // Only skip the readiness check when the cellular-toggle flow will actually
@@ -467,7 +467,7 @@ func fetchUDID(forceLive: Bool = false) async throws -> String {
     return try await withRemotePairingRetry {
         let udid = try await minimuxer.core.fetchUDID()
         guard !udid.isEmpty else {
-            throw OperationError.unknownUDID(reason: "Minimuxer returned empty UDID.")
+            throw OperationError.unknownUDID(reason: NSLocalizedString("Minimuxer returned empty UDID.", comment: ""))
         }
         Keychain.shared.deviceUDID = udid
         return udid
@@ -814,7 +814,7 @@ func minimuxerSwitchPairingProtocol(to proto: PairingProtocol) async throws {
     try await withRemotePairingRetry {
         debugLog("[SideStore] switchPairingProtocol(to: \(proto.rawValue)) entered")
         guard let pf = PairingFileManager.shared.fetchPairingFile(for: proto) else {
-            throw MinimuxerError.pairingNotLoaded("Missing pairing file for \(proto.rawValue)")
+            throw MinimuxerError.pairingNotLoaded(String(format: NSLocalizedString("Missing pairing file for %@", comment: ""), proto.rawValue))
         }
         try await minimuxerStop()
         try await AppBootManager.shared.startMinimuxer(pairingFile: pf)
@@ -905,7 +905,7 @@ public final class WirelessPairWrapper {
             }
         }
         #else
-        completion(.failure(OperationError.invalidParameters("Wireless pairing is not supported on simulator.")))
+        completion(.failure(OperationError.invalidParameters(NSLocalizedString("Wireless pairing is not supported on simulator.", comment: ""))))
         #endif
     }
 
@@ -941,7 +941,7 @@ public final class WirelessPairWrapper {
             }
         }
         #else
-        completion(.failure(OperationError.invalidParameters("Wireless pairing is not supported on simulator.")))
+        completion(.failure(OperationError.invalidParameters(NSLocalizedString("Wireless pairing is not supported on simulator.", comment: ""))))
         #endif
     }
     

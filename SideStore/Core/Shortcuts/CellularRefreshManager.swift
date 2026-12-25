@@ -205,7 +205,7 @@ public final class CellularRefreshManager: @unchecked Sendable {
             debugLog("[CellularRefreshManager] Tunnel did not stabilize after cellular toggle; restoring cellular data.")
             _ = await turnOnDataIfNeeded()
             throw OperationError.invalidVPN(
-                reason: "Device connection did not recover after turning off cellular data. Please confirm LocalDevVPN is connected and try again."
+                reason: NSLocalizedString("Device connection did not recover after turning off cellular data. Please confirm LocalDevVPN is connected and try again.", comment: "")
             )
         }
     }

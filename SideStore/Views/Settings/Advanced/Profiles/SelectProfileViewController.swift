@@ -198,7 +198,7 @@ final class SelectProfileViewController: UITableViewController {
             }
         } else {
             cell.textLabel?.numberOfLines = 0
-            cell.textLabel?.text = "\(profile.name)\(isCurrent ? " (Current)" : "")\nBundle ID: \(profile.bundleIdentifier)\nExpires: \(profile.expirationDate)"
+            cell.textLabel?.text = String(format: NSLocalizedString("%@%@\nBundle ID: %@\nExpires: %@", comment: ""), profile.name, isCurrent ? " ("+NSLocalizedString("Current", comment: "")+")" : "", profile.bundleIdentifier, "\(profile.expirationDate)")
             cell.accessoryType = isCurrent ? .checkmark : .none
         }
 

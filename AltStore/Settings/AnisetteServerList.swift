@@ -115,11 +115,11 @@ final class AnisetteViewModel: ObservableObject {
             let isOnline = await AnisetteServersManager.shared.isPublicInternetAvailable()
             let msg: String
             if !isOnline {
-                msg = "No Internet Connection. Please check your Wi-Fi or cellular network."
+                msg = NSLocalizedString("No Internet Connection. Please check your Wi-Fi or cellular network.", comment: "")
             } else if let urlErr = error as? URLError, urlErr.code == .timedOut {
-                msg = "Connection timed out (5s limit) while reaching '\(self.source)'."
+                msg = String(format: NSLocalizedString("Connection timed out (5s limit) while reaching '%@'.", comment: ""), self.source)
             } else {
-                msg = "Failed to fetch catalog from '\(self.source)': \(error.localizedDescription)"
+                msg = String(format: NSLocalizedString("Failed to fetch catalog from '%@': %@", comment: ""), self.source, error.localizedDescription)
             }
 
             self.isNoInternet = !isOnline
@@ -143,7 +143,7 @@ final class AnisetteViewModel: ObservableObject {
             self.importedFileName = filename
             debugLog("AnisetteViewModel: Imported servers from data: \(filename)")
         } catch {
-            self.errorMessage = "Failed to import file: \(error.localizedDescription)"
+            self.errorMessage = String(format: NSLocalizedString("Failed to import file: %@", comment: ""), error.localizedDescription)
             debugLog("AnisetteViewModel: Import error: \(error)")
         }
     }
@@ -172,7 +172,7 @@ final class AnisetteViewModel: ObservableObject {
             self.items = resetItems
             debugLog("AnisetteViewModel: Reset catalog to original uncustomized state.")
         } catch {
-            self.errorMessage = "Failed to reset: \(error.localizedDescription)"
+            self.errorMessage = String(format: NSLocalizedString("Failed to reset: %@", comment: ""), error.localizedDescription)
             debugLog("AnisetteViewModel: Reset error: \(error)")
         }
     }
@@ -293,11 +293,11 @@ struct AnisetteServersView: View {
                                 .foregroundColor(.orange)
                                 .padding(.top, 4)
 
-                            Text(viewModel.isNoInternet ? "No Internet Connection" : "Could Not Reach Servers")
+                            Text(LocalizedStringKey(viewModel.isNoInternet ? "No Internet Connection" : "Could Not Reach Servers"))
                                 .font(.headline)
                                 .foregroundColor(.primary)
 
-                            Text(viewModel.errorMessage ?? "No servers available.")
+                            Text(LocalizedStringKey(viewModel.errorMessage ?? "No servers available."))
                                 .font(.caption)
                                 .foregroundColor(.secondary)
                                 .multilineTextAlignment(.center)
@@ -377,7 +377,7 @@ struct AnisetteServersView: View {
                             SwiftUI.Button {
                                 viewModel.toggleHide(item: item)
                             } label: {
-                                Label(item.isHidden ? "Unhide" : "Hide", systemImage: item.isHidden ? "eye" : "eye.slash")
+                                Label(LocalizedStringKey(item.isHidden ? "Unhide" : "Hide", systemImage: item.isHidden ? "eye" : "eye.slash"))
                             }
                             .tint(item.isHidden ? .blue : .orange)
                         }
@@ -409,7 +409,7 @@ struct AnisetteServersView: View {
                         Text("Catalog File")
                             .foregroundColor(.primary)
                         Spacer()
-                        Text(viewModel.importedFileName ?? "Imported File")
+                        Text(viewModel.importedFileName ?? NSLocalizedString("Imported File", comment: ""))
                             .font(.subheadline)
                             .foregroundColor(.secondary)
                     }
@@ -514,7 +514,7 @@ struct AnisetteServersView: View {
                             Text("Server Catalog Source")
                             Spacer()
                             if !viewModel.isOfflineMode {
-                                SwiftUI.Button(isEditingURL ? "Done" : "Edit") {
+                                SwiftUI.Button(LocalizedStringKey(isEditingURL ? "Done" : "Edit")) {
                                     if isEditingURL {
                                         isEditingURL = false
                                         let trimmed = editingURLText.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -616,7 +616,7 @@ struct AnisetteServersView: View {
                         SwiftUI.Button {
                             viewModel.showHiddenServers.toggle()
                         } label: {
-                            Label(viewModel.showHiddenServers ? "Hide Hidden" : "Show Hidden", systemImage: viewModel.showHiddenServers ? "eye.slash" : "eye")
+                            Label(LocalizedStringKey(viewModel.showHiddenServers ? "Hide Hidden" : "Show Hidden", systemImage: viewModel.showHiddenServers ? "eye.slash" : "eye"))
                         }
                     }
 
@@ -666,7 +666,7 @@ struct AnisetteServersView: View {
         #if os(tvOS)
         .confirmationDialog("Options", isPresented: $showingTvOptionsMenu) {
             if viewModel.hasHiddenItems {
-                SwiftUI.Button(viewModel.showHiddenServers ? "Hide Hidden" : "Show Hidden") {
+                SwiftUI.Button(LocalizedStringKey(viewModel.showHiddenServers ? "Hide Hidden" : "Show Hidden")) {
                     viewModel.showHiddenServers.toggle()
                 }
             }
@@ -710,11 +710,11 @@ struct AnisetteServersView: View {
                         pendingImportName = url.lastPathComponent
                         showingImportAlert = true
                     } catch {
-                        viewModel.errorMessage = "Failed to read file: \(error.localizedDescription)"
+                        viewModel.errorMessage = String(format: NSLocalizedString("Failed to read file: %@", comment: ""), error.localizedDescription)
                     }
                 }
             case .failure(let error):
-                viewModel.errorMessage = "Import failed: \(error.localizedDescription)"
+                viewModel.errorMessage = String(format: NSLocalizedString("Import failed: %@", comment: ""), error.localizedDescription)
             }
         }
         #endif

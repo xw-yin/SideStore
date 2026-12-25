@@ -45,7 +45,7 @@ struct BundleResourceBrowserView: View {
     var body: some View {
         List {
             if filteredItems.isEmpty {
-                Text(items.isEmpty ? "Empty directory" : "No results")
+                Text(LocalizedStringKey(items.isEmpty ? "Empty directory" : "No results"))
                     .font(.subheadline)
                     .foregroundColor(.secondary)
             } else {
@@ -72,13 +72,13 @@ struct BundleResourceBrowserView: View {
         .listStyle(GroupedListStyle())
         #endif
         .navigationTitle(isSelecting
-            ? (selectedURLs.isEmpty ? "Select Files" : "\(selectedURLs.count) selected")
-            : title)
+            ? (selectedURLs.isEmpty ? NSLocalizedString("Select Files", comment: "") : String(format: NSLocalizedString("%lld selected", comment: ""), selectedURLs.count))
+            : NSLocalizedString(title, comment: ""))
         .searchable(text: $searchQuery, prompt: "Search files")
         .toolbar {
             // Trailing: Select / Done
             ToolbarItem(placement: .navigationBarTrailing) {
-                SwiftUI.Button(isSelecting ? "Done" : "Select") {
+                SwiftUI.Button(LocalizedStringKey(isSelecting ? "Done" : "Select")) {
                     withAnimation {
                         isSelecting.toggle()
                         if !isSelecting { selectedURLs.removeAll() }
@@ -242,7 +242,7 @@ struct BundleItemRow: View {
 
     private var subtitle: String {
         if item.isDirectory {
-            return "\(item.childCount) item\(item.childCount == 1 ? "" : "s")"
+            return String(format: NSLocalizedString("%lld item(s)", comment: ""), item.childCount)
         }
         let fmt = ByteCountFormatter()
         fmt.allowedUnits = [.useBytes, .useKB, .useMB, .useGB]
@@ -599,7 +599,7 @@ struct PlistResourceViewer: View {
             } else {
                 rawText = (try? String(contentsOf: url, encoding: .utf8))
                     ?? (try? String(contentsOf: url, encoding: .isoLatin1))
-                    ?? "(Cannot decode file)"
+                    ?? NSLocalizedString("(Cannot decode file)", comment: "")
             }
         }
     }
@@ -679,7 +679,7 @@ struct ResourceTextViewer: View {
             } else if let url = url {
                 content = (try? String(contentsOf: url, encoding: .utf8))
                     ?? (try? String(contentsOf: url, encoding: .isoLatin1))
-                    ?? "(Cannot decode file as text)"
+                    ?? NSLocalizedString("(Cannot decode file as text)", comment: "")
             }
         }
     }

@@ -170,7 +170,7 @@ final class PipelineRunner: Sendable
                 }
                 taskGroup.addTask {
                     try await Task.sleep(nanoseconds: 12_000_000_000)
-                    throw OperationError.notReachable(reason: "Timed out waiting for device connection. Please verify SideStore VPN is active.")
+                    throw OperationError.notReachable(reason: NSLocalizedString("Timed out waiting for device connection. Please verify SideStore VPN is active.", comment: ""))
                 }
                 _ = try await taskGroup.next()
                 taskGroup.cancelAll()

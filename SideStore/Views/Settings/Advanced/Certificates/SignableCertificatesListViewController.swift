@@ -29,11 +29,11 @@ struct SignableCertificateRowView: View {
     
     private var statusText: String? {
         if isAppCert && isActiveGlobal {
-            return "Current App & Active Global"
+            return NSLocalizedString("Current App & Active Global", comment: "")
         } else if isAppCert {
-            return "Current App"
+            return NSLocalizedString("Current App", comment: "")
         } else if isActiveGlobal {
-            return "Active Global"
+            return NSLocalizedString("Active Global", comment: "")
         }
         return nil
     }
@@ -216,15 +216,7 @@ final class SignableCertificatesListViewController: UITableViewController {
             let validityStr = brief != nil ? "\(brief!.validFrom) - \(brief!.validUntil)" : "N/A"
             
             cell.textLabel?.numberOfLines = 0
-            cell.textLabel?.text = """
-            \(certName) [Machine: \(machineName)]\(isCurrent ? " (Current)" : "")
-            Serial: \(cert.serialNumber)
-            ID: \(cert.identifier ?? "N/A")
-            Type: \(typeStr)
-            Validity: \(validityStr)
-            Requester: \(cert.requesterEmail ?? "N/A")
-            Keys: public + private
-            """
+            cell.textLabel?.text = String(format: NSLocalizedString("%@ [Machine: %@]%@\nSerial: %@\nID: %@\nType: %@\nValidity: %@\nRequester: %@\nKeys: public + private", comment: ""), certName, machineName, isCurrent ? " ("+NSLocalizedString("Current", comment: "")+")" : "", cert.serialNumber, cert.identifier ?? "N/A", typeStr, validityStr, cert.requesterEmail ?? "N/A")
             cell.textLabel?.textColor = .label
             cell.textLabel?.font = .systemFont(ofSize: 12, weight: .regular)
             cell.backgroundColor = .secondarySystemGroupedBackground

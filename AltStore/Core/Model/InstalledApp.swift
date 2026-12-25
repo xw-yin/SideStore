@@ -334,7 +334,7 @@ public class InstalledApp: BaseEntity, InstalledAppProtocol
         self.expirationDate = self.refreshedDate.addingTimeInterval(60 * 60 * 24 * 7)
         #else
         guard let expirationDate = resignedAppBundle.provisioningProfile?.expirationDate else {
-            throw ALTError.invalidApp(reason: "The app is missing a valid provisioning profile.")
+            throw ALTError.invalidApp(reason: NSLocalizedString("The app is missing a valid provisioning profile.", comment: ""))
         }
         self.expirationDate = expirationDate
         #endif

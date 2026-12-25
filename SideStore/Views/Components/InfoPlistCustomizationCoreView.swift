@@ -386,7 +386,7 @@ public struct InfoPlistCustomizationCoreView: View {
                                 .font(.system(size: 14, weight: .semibold))
                                 .foregroundColor(.primary)
 
-                            Text(currentTarget.isExtension ? "Extension" : "Main App")
+                            Text(LocalizedStringKey(currentTarget.isExtension ? "Extension" : "Main App"))
                                 .font(.system(size: 10, weight: .semibold))
                                 .padding(.horizontal, 6)
                                 .padding(.vertical, 2)
@@ -729,7 +729,7 @@ public struct InfoPlistCustomizationCoreView: View {
                     }
                 }) {
                     HStack(spacing: 4) {
-                        Text(isShowingRawKeys ? "Collapse" : "Expand (\(rawEntries.count))")
+                        Text(isShowingRawKeys ? NSLocalizedString("Collapse", comment: "") : String(format: NSLocalizedString("Expand (%lld)", comment: ""), rawEntries.count))
                             .font(.system(size: 13, weight: .medium))
                         Image(systemName: isShowingRawKeys ? "chevron.up" : "chevron.down")
                             .font(.system(size: 11, weight: .semibold))
@@ -949,7 +949,7 @@ public struct InfoPlistCustomizationCoreView: View {
         HStack(spacing: 5) {
             Image(systemName: icon)
                 .font(.system(size: 11, weight: .semibold))
-            Text(title)
+            Text(LocalizedStringKey(title))
                 .font(.caption)
                 .fontWeight(.semibold)
         }

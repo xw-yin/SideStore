@@ -65,12 +65,12 @@ struct BonjourDiscoveryView: View {
                         SwiftUI.Button {
                             viewModel.domainGroupByFirstLetter = false
                         } label: {
-                            Label("None", systemImage: !viewModel.domainGroupByFirstLetter ? "checkmark" : "")
+                            Label(LocalizedStringKey("None", systemImage: !viewModel.domainGroupByFirstLetter ? "checkmark" : ""))
                         }
                         SwiftUI.Button {
                             viewModel.domainGroupByFirstLetter = true
                         } label: {
-                            Label("First Letter", systemImage: viewModel.domainGroupByFirstLetter ? "checkmark" : "")
+                            Label(LocalizedStringKey("First Letter", systemImage: viewModel.domainGroupByFirstLetter ? "checkmark" : ""))
                         }
                     } label: {
                         Label("Group By", systemImage: "rectangle.3.group")
@@ -100,10 +100,10 @@ struct BonjourDiscoveryView: View {
                     Image(systemName: "line.3.horizontal.decrease.circle")
                 }
                 .confirmationDialog("Filter & Sort", isPresented: $showFilterDialog) {
-                    SwiftUI.Button(viewModel.domainGroupByFirstLetter ? "Group: None" : "Group: First Letter") {
+                    SwiftUI.Button(LocalizedStringKey(viewModel.domainGroupByFirstLetter ? "Group: None" : "Group: First Letter")) {
                         viewModel.domainGroupByFirstLetter.toggle()
                     }
-                    SwiftUI.Button(viewModel.domainSortAscending ? "Sort: Name (Z to A)" : "Sort: Name (A to Z)") {
+                    SwiftUI.Button(LocalizedStringKey(viewModel.domainSortAscending ? "Sort: Name (Z to A)" : "Sort: Name (A to Z)")) {
                         viewModel.domainSortAscending.toggle()
                     }
                 }
@@ -743,12 +743,12 @@ struct ServiceDetailView: View {
                     SwiftUI.Button {
                         viewModel.sortAddressesV4First = true
                     } label: {
-                        Label("IPv4 First", systemImage: viewModel.sortAddressesV4First ? "checkmark" : "")
+                        Label(LocalizedStringKey("IPv4 First", systemImage: viewModel.sortAddressesV4First ? "checkmark" : ""))
                     }
                     SwiftUI.Button {
                         viewModel.sortAddressesV4First = false
                     } label: {
-                        Label("IPv6 First", systemImage: !viewModel.sortAddressesV4First ? "checkmark" : "")
+                        Label(LocalizedStringKey("IPv6 First", systemImage: !viewModel.sortAddressesV4First ? "checkmark" : ""))
                     }
                 } label: {
                     Image(systemName: "arrow.up.arrow.down")
@@ -823,7 +823,7 @@ struct ServiceDetailView: View {
             Text("Resolution Failed")
                 .font(.headline)
                 .foregroundColor(.secondary)
-            Text(message)
+            Text(LocalizedStringKey(message))
                 .font(.subheadline)
                 .foregroundColor(.secondary)
                 .multilineTextAlignment(.center)

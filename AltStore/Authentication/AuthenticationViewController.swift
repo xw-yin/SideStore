@@ -130,7 +130,7 @@ final class AuthenticationViewController: UIViewController
 
 
 // Storyboard .strings localization does not take effect when SideStore is
-// embedded in LiveContainer as a framework, so login-flow scenes localize
+// embedded in LiveContainer as a framework, so storyboard scenes localize
 // their static texts explicitly through Localizable.strings instead.
 extension UIViewController
 {
@@ -145,6 +145,20 @@ extension UIViewController
             if let button = view as? UIButton, let title = button.title(for: .normal), !title.isEmpty
             {
                 button.setTitle(NSLocalizedString(title, comment: ""), for: .normal)
+            }
+            if let segmented = view as? UISegmentedControl
+            {
+                for index in 0..<segmented.numberOfSegments
+                {
+                    if let title = segmented.titleForSegment(at: index), !title.isEmpty
+                    {
+                        segmented.setTitle(NSLocalizedString(title, comment: ""), forSegmentAt: index)
+                    }
+                }
+            }
+            if let textField = view as? UITextField, let placeholder = textField.placeholder, !placeholder.isEmpty
+            {
+                textField.placeholder = NSLocalizedString(placeholder, comment: "")
             }
             view.subviews.forEach(walk)
         }

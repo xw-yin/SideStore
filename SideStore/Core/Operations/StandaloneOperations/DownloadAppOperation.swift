@@ -131,7 +131,7 @@ final class DownloadAppOperation: BasePipelineOperation<InstallAppOperationConte
     
     private func download(@Managed _ app: AppProtocol) async throws -> ALTApplication {
         guard let sourceURL = self.sourceURL else {
-            throw OperationError.invalidParameters("Missing download URL for '\(self.appName)'.")
+            throw OperationError.invalidParameters(String(format: NSLocalizedString("Missing download URL for '%@'.", comment: ""), self.appName))
         }
         if let appVersion = app as? AppVersion {
             // All downloads go through this path, and `app` is
@@ -158,7 +158,7 @@ final class DownloadAppOperation: BasePipelineOperation<InstallAppOperationConte
         debugLog("[DownloadAppOperation] Moving bundle to destination succeeded")
         
         guard let movedAppBundle = ALTApplication(fileURL: self.destinationURL) else {
-            throw OperationError.missingAppBundle(reason: "Could not load moved app bundle at '\(self.destinationURL.lastPathComponent)'")
+            throw OperationError.missingAppBundle(reason: String(format: NSLocalizedString("Could not load moved app bundle at '%@'", comment: ""), self.destinationURL.lastPathComponent))
         }
         self.setProgress(100)
         return movedAppBundle
@@ -182,7 +182,7 @@ final class DownloadAppOperation: BasePipelineOperation<InstallAppOperationConte
         }
         
         guard let resourceValues = try? fileURL.resourceValues(forKeys: [.isDirectoryKey]) else {
-            throw OperationError.missingAppBundle(reason: "File does not exist at '\(fileURL.lastPathComponent)'")
+            throw OperationError.missingAppBundle(reason: String(format: NSLocalizedString("File does not exist at '%@'", comment: ""), fileURL.lastPathComponent))
         }
         
         try FileManager.default.createDirectory(at: self.temporaryDirectory, withIntermediateDirectories: true, attributes: nil)
@@ -192,7 +192,7 @@ final class DownloadAppOperation: BasePipelineOperation<InstallAppOperationConte
         if resourceValues.isDirectory == true {
             // Directory, so assuming this is .app bundle.
             guard ALTApplication(fileURL: fileURL) != nil else {
-                throw OperationError.missingAppBundle(reason: "Directory at '\(fileURL.lastPathComponent)' is not a valid bundle directory")
+                throw OperationError.missingAppBundle(reason: String(format: NSLocalizedString("Directory at '%@' is not a valid bundle directory", comment: ""), fileURL.lastPathComponent))
             }
             
             appBundleURL = self.temporaryDirectory.appendingPathComponent(fileURL.lastPathComponent)
@@ -209,7 +209,7 @@ final class DownloadAppOperation: BasePipelineOperation<InstallAppOperationConte
         }
         
         guard let appBundle = ALTApplication(fileURL: appBundleURL) else {
-            throw OperationError.missingAppBundle(reason: "Could not load unzipped app bundle at '\(appBundleURL.lastPathComponent)'")
+            throw OperationError.missingAppBundle(reason: String(format: NSLocalizedString("Could not load unzipped app bundle at '%@'", comment: ""), appBundleURL.lastPathComponent))
         }
 
         // perform cleanup of the temp files

@@ -181,7 +181,7 @@ struct ProfileManagementView: View {
             if let message = viewModel.toastMessage {
                 VStack {
                     Spacer()
-                    Text(message)
+                    Text(LocalizedStringKey(message))
                         .font(.footnote)
                         .padding(.horizontal, 16)
                         .padding(.vertical, 10)

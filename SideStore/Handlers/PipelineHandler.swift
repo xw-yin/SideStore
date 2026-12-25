@@ -395,7 +395,7 @@ final class PipelineHandler: PipelineExecutionHandler,
         let teamID = resolvedTeam.identifier
         guard !teamID.isEmpty else {
             debugLog("[PipelineHandler] resolveBundleIDOverride FAILED: teamID is empty")
-            throw OperationError.invalidParameters("Active developer team identifier is empty.")
+            throw OperationError.invalidParameters(NSLocalizedString("Active developer team identifier is empty.", comment: ""))
         }
         let cleanInitialID: String = {
             let trimmed = initialBundleID.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -552,8 +552,8 @@ final class PipelineHandler: PipelineExecutionHandler,
 
             for profile in allProfiles {
                 let isReady = ProfileManager.shared.isProfileReadyToSign(profile)
-                let certInfo = isReady ? "✓ Ready" : (profile.expirationDate < Date() ? "Expired" : "No Key")
-                let profileTitle = "\(profile.name) (\(certInfo), exp: \(formatter.string(from: profile.expirationDate)))"
+                let certInfo = isReady ? NSLocalizedString("✓ Ready", comment: "") : (profile.expirationDate < Date() ? NSLocalizedString("Expired", comment: "") : NSLocalizedString("No Key", comment: ""))
+                let profileTitle = String(format: NSLocalizedString("%@ (%@, exp: %@)", comment: ""), profile.name, certInfo, formatter.string(from: profile.expirationDate))
 
                 alert.addAction(UIAlertAction(title: profileTitle, style: .default) { _ in
                     continuation.resume(returning: .profile(profile))

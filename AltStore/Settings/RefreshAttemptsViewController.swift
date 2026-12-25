@@ -31,6 +31,7 @@ final class RefreshAttemptsViewController: UITableViewController
     override func viewDidLoad()
     {
         super.viewDidLoad()
+        self.localizeStoryboardTexts()
         
         self.title = NSLocalizedString("Refresh Attempts", comment: "")
         self.navigationItem.largeTitleDisplayMode = .always

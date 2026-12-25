@@ -20,15 +20,15 @@ public enum OCSPValidationError: Error, LocalizedError {
     public var errorDescription: String? {
         switch self {
         case .expired:
-            return "The certificate has expired."
+            return NSLocalizedString("The certificate has expired.", comment: "")
         case .revoked:
-            return "The certificate was revoked by Apple."
+            return NSLocalizedString("The certificate was revoked by Apple.", comment: "")
         case .invalidCertificate:
-            return "Failed to parse the certificate data."
+            return NSLocalizedString("Failed to parse the certificate data.", comment: "")
         case .missingIntermediateCertificate:
-            return "Failed to fetch Apple WWDR intermediate certificate."
+            return NSLocalizedString("Failed to fetch Apple WWDR intermediate certificate.", comment: "")
         case .ocspServerError(let message):
-            return "OCSP server error: \(message)"
+            return String(format: NSLocalizedString("OCSP server error: %@", comment: ""), message)
         }
     }
 }
@@ -154,16 +154,16 @@ public struct OCSPValidator {
     public static func fetchDirectLiveOCSPStatus(cert: SecCertificate, issuerCert: SecCertificate) async -> OCSPLiveStatus {
         guard let certData = SecCertificateCopyData(cert) as Data?,
               let issuerCertData = SecCertificateCopyData(issuerCert) as Data? else {
-            return .error("Failed to copy cert data")
+            return .error(NSLocalizedString("Failed to copy cert data", comment: ""))
         }
         
         guard let serialData = SecCertificateCopySerialNumberData(cert, nil) as Data? else {
-            return .error("Failed to copy serial number")
+            return .error(NSLocalizedString("Failed to copy serial number", comment: ""))
         }
         
         guard let issuerSubjectDER = extractSubjectNameDER(from: issuerCertData),
               let issuerPublicKeyDER = extractPublicKeyDER(from: issuerCertData) else {
-            return .error("Failed to extract Subject or Public Key DER")
+            return .error(NSLocalizedString("Failed to extract Subject or Public Key DER", comment: ""))
         }
         
         let issuerNameHash = sha1(issuerSubjectDER)
@@ -185,7 +185,7 @@ public struct OCSPValidator {
         
         let ocspURLString = extractOCSPURL(from: certData) ?? "http://ocsp.apple.com/ocsp03-wwdrg303"
         guard let ocspURL = URL(string: ocspURLString) else {
-            return .error("Invalid OCSP URL: \(ocspURLString)")
+            return .error(String(format: NSLocalizedString("Invalid OCSP URL: %@", comment: ""), ocspURLString))
         }
         
         var httpRequest = URLRequest(url: ocspURL)
@@ -199,12 +199,12 @@ public struct OCSPValidator {
         do {
             let (data, response) = try await URLSession.shared.data(for: httpRequest)
             guard let httpResp = response as? HTTPURLResponse, httpResp.statusCode == 200 else {
-                return .error("HTTP Status \((response as? HTTPURLResponse)?.statusCode ?? -1)")
+                return .error(String(format: NSLocalizedString("HTTP Status %lld", comment: ""), (response as? HTTPURLResponse)?.statusCode ?? -1))
             }
             
             return parseOCSPResponse(data)
         } catch {
-            return .error("Network error: \(error.localizedDescription)")
+            return .error(String(format: NSLocalizedString("Network error: %@", comment: ""), error.localizedDescription))
         }
     }
     
@@ -331,16 +331,16 @@ public struct OCSPValidator {
     private static func parseOCSPResponse(_ data: Data) -> OCSPLiveStatus {
         let bytes = Array(data)
         guard bytes.count > 5 && bytes[0] == 0x30 else {
-            return .error("Invalid OCSP response DER")
+            return .error(NSLocalizedString("Invalid OCSP response DER", comment: ""))
         }
         
         let offset = getDERHeaderLength(bytes, start: 0)
         guard bytes[offset] == 0x0A && bytes[offset+1] == 0x01 else {
-            return .error("Invalid OCSP responseStatus tag")
+            return .error(NSLocalizedString("Invalid OCSP responseStatus tag", comment: ""))
         }
         let responseStatus = bytes[offset+2]
         if responseStatus != 0 {
-            return .error("OCSP Response Status code: \(responseStatus)")
+            return .error(String(format: NSLocalizedString("OCSP Response Status code: %lld", comment: ""), Int(responseStatus)))
         }
         
         for i in 0..<(bytes.count - 3) {

@@ -1,0 +1,24 @@
+/* SideBackup (zh-Hans) */
+
+"SideBackup could not start" = "SideBackup 无法启动";
+"Backing up app data…" = "正在备份 App 数据…";
+"Restoring app data…" = "正在恢复 App 数据…";
+"Processing…" = "处理中…";
+"Calculating size…" = "正在计算大小…";
+"%@ is inactive." = "%@ 未激活。";
+"App" = "App";
+"this app" = "此 App";
+"Resign (or) Active %@ in SideStore to continue using it." = "请在 SideStore 中重签（或激活）%@ 以继续使用。";
+"%@ could not be backed up." = "无法备份 %@。";
+"%@ could not be restored." = "无法恢复 %@。";
+"Backup Error" = "备份错误";
+"Unable to create backup directory." = "无法创建备份目录。";
+"Unable to create app group backup directory." = "无法创建 App Group 备份目录。";
+"Unable to access backup." = "无法访问备份。";
+"Unable to read app group backup." = "无法读取 App Group 备份。";
+"The bundle identifier is invalid." = "Bundle ID 无效。";
+"The app group “%@” could not be found." = "找不到 App Group“%@”。";
+"The AltStore app group could not be found." = "找不到 AltStore App Group。";
+"A random error occurred." = "发生未知错误。";
+"App Group is not configured. Bundle has no AppGroups entitlement containing '%@'. SideBackup was likely not resigned with the SideStore App Group entitlement." = "App Group 未配置。包中没有包含 '%@' 的 AppGroups 权限。SideBackup 很可能没有使用 SideStore App Group 权限重签。";
+"Could not resolve container URL for App Group '%@'. The provisioning profile may be missing the App Group entitlement." = "无法解析 App Group '%@' 的容器 URL。描述文件可能缺少 App Group 权限。";

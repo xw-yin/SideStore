@@ -15,6 +15,7 @@ final class PatreonViewController: UICollectionViewController, UICollectionViewD
     override func viewDidLoad()
     {
         super.viewDidLoad()
+        self.localizeStoryboardTexts()
         
         let aboutHeaderNib = UINib(nibName: "AboutPatreonHeaderView", bundle: nil)
         self.prototypeAboutHeader = aboutHeaderNib.instantiate(withOwner: nil, options: nil)[0] as? AboutPatreonHeaderView
@@ -100,6 +101,12 @@ final class AboutPatreonHeaderView: UICollectionReusableView
     {
         super.awakeFromNib()
         
+        self.teamLabel?.text = NSLocalizedString("SideTeam", comment: "")
+        for button in [self.supportButton, self.twitterButton, self.instagramButton].compactMap({ $0 }) {
+            if let title = button.title(for: .normal), !title.isEmpty {
+                button.setTitle(NSLocalizedString(title, comment: ""), for: .normal)
+            }
+        }
         self.textView.clipsToBounds = true
         self.textView.layer.cornerRadius = 20
         self.textView.textContainer.lineFragmentPadding = 0

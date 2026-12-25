@@ -17,7 +17,7 @@ struct ServiceTypeInfo: Identifiable, Hashable {
     let friendlyName: String?
     
     var displayName: String {
-        friendlyName ?? rawType
+        friendlyName.map { NSLocalizedString($0, comment: "") } ?? rawType
     }
     
     func hash(into hasher: inout Hasher) {
@@ -442,7 +442,7 @@ final class BonjourDiscoveryManager: NSObject, ObservableObject, NetServiceDeleg
                 debugLog("[BonjourDiscovery] NWConnection resolution failed: \(error)")
                 Task { @MainActor [weak self] in
                     guard let self = self, self.isResolving, self.resolvedService == nil else { return }
-                    self.resolveError = "Connection failed: \(error.localizedDescription)"
+                    self.resolveError = String(format: NSLocalizedString("Connection failed: %@", comment: ""), error.localizedDescription)
                     self.stopResolving()
                 }
             default:
@@ -464,7 +464,7 @@ final class BonjourDiscoveryManager: NSObject, ObservableObject, NetServiceDeleg
             guard let self = self, !Task.isCancelled else { return }
             if self.isResolving && self.resolvedService == nil {
                 debugLog("[BonjourDiscovery] Resolution timed out for '\(service.name)'")
-                self.resolveError = "Resolution timed out (no response from endpoint)"
+                self.resolveError = NSLocalizedString("Resolution timed out (no response from endpoint)", comment: "")
                 self.stopResolving()
             }
         }
@@ -618,7 +618,7 @@ final class BonjourDiscoveryManager: NSObject, ObservableObject, NetServiceDeleg
         let errorCode = errorDict[NetService.errorCode]?.intValue ?? -1
         Task { @MainActor in
             guard self.isResolving, self.resolvedService == nil else { return }
-            self.resolveError = errorCode == -72007 ? "Resolution timed out (no response from endpoint)" : "NetService resolution failed (error \(errorCode))"
+            self.resolveError = errorCode == -72007 ? NSLocalizedString("Resolution timed out (no response from endpoint)", comment: "") : String(format: NSLocalizedString("NetService resolution failed (error %lld)", comment: ""), errorCode)
             self.stopResolving()
         }
     }

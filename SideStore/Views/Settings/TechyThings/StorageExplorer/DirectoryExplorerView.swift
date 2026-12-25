@@ -193,7 +193,7 @@ public struct DirectoryExplorerView: View {
         case .error(let message):
             return Alert(
                 title: Text(NSLocalizedString("Storage Explorer Error", comment: "")),
-                message: Text(message),
+                message: Text(LocalizedStringKey(message)),
                 dismissButton: .default(Text(NSLocalizedString("OK", comment: "")))
             )
         }

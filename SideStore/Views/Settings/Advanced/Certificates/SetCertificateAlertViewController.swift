@@ -56,26 +56,7 @@ final class SetCertificateAlertViewController: UIViewController {
         debugLog("[SetCertAlert] currentCertObj found: \(currentCertObj != nil), serial: '\(currentSerial)', name: '\(currentName)', machine: '\(currentMachine)', email: '\(currentEmail)'")
         debugLog("[SetCertAlert] targetCert serial: '\(targetSerial)', name: '\(targetName)', machine: '\(targetMachine)', email: '\(targetEmail)'")
         
-        let details = """
-          • App: \(installedApp.name)
-          • Bundle ID: \(installedApp.resignedBundleIdentifier)
-
-        [CURRENT APP CERTIFICATE]
-          • Name: \(currentName)
-          • Machine: \(currentMachine)
-          • Serial: \(currentSerial)
-          • Type: \(currentType)
-          • Validity: \(currentValidity)
-          • Email: \(currentEmail)
-
-        [TARGET CERTIFICATE]
-          • Name: \(targetName)
-          • Machine: \(targetMachine)
-          • Serial: \(targetSerial)
-          • Type: \(targetType)
-          • Validity: \(targetValidity)
-          • Email: \(targetEmail)
-        """
+        let details = String(format: NSLocalizedString("  • App: %@\n  • Bundle ID: %@\n\n[CURRENT APP CERTIFICATE]\n  • Name: %@\n  • Machine: %@\n  • Serial: %@\n  • Type: %@\n  • Validity: %@\n  • Email: %@\n\n[TARGET CERTIFICATE]\n  • Name: %@\n  • Machine: %@\n  • Serial: %@\n  • Type: %@\n  • Validity: %@\n  • Email: %@", comment: ""), installedApp.name, installedApp.resignedBundleIdentifier, currentName, currentMachine, currentSerial, currentType, currentValidity, currentEmail, targetName, targetMachine, targetSerial, targetType, targetValidity, targetEmail)
         
         let detailsLabel = UILabel()
         detailsLabel.text = details

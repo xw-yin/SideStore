@@ -1028,7 +1028,7 @@ struct AppInfoToastView: View {
         VStack {
             Spacer()
             if isShowing {
-                Text(message)
+                Text(LocalizedStringKey(message))
                     .font(.subheadline)
                     .padding()
                     .background(Color.black.opacity(0.85))

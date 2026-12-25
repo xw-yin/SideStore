@@ -89,8 +89,8 @@ public extension ALTAppPermission
         return knownPermission
     }
     
-    var localizedName: String? { self.knownPermission?.localizedName }
-    var localizedDescription: String? { self.knownPermission?.localizedDescription }
+    var localizedName: String? { self.knownPermission.map { NSLocalizedString($0.localizedName, comment: "") } }
+    var localizedDescription: String? { self.knownPermission?.localizedDescription.map { NSLocalizedString($0, comment: "") } }
     var symbolName: String? { self.knownPermission?.symbolName }
 }
 

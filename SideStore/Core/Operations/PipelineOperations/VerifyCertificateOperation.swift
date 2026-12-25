@@ -67,13 +67,13 @@ final class VerifyCertificateOperation: BasePipelineOperation<InstallAppOperatio
                     throw OperationError.invalidParameters("VerifyCertificateOperation: installedApp is missing in context.")
                 }
                 guard let lastSigningCert = CertificateManager.shared.getSigningCertificate(for: installedApp) else {
-                    throw OperationError.invalidParameters("Could not locate signing certificate for '\(appName)'.")
+                    throw OperationError.invalidParameters(String(format: NSLocalizedString("Could not locate signing certificate for '%@'.", comment: ""), appName))
                 }
                 
                 let result = await validateCertificate(lastSigningCert, portalCertificateSerials: portalCertificateSerials, signingCertificateSerial: signingCertificateSerial)
                 finalStatus = result
                 self.context.targetCertStatus = result
-                try processValidationResult(result, description: "Target bundle binary certificate", appName: appName, team: team, importedIdentity: usesImportedIdentity)
+                try processValidationResult(result, description: NSLocalizedString("Target bundle binary certificate", comment: ""), appName: appName, team: team, importedIdentity: usesImportedIdentity)
                 
             } else {
                 // resigning branch
@@ -87,7 +87,7 @@ final class VerifyCertificateOperation: BasePipelineOperation<InstallAppOperatio
                 let result = await validateCertificate(target.x509, portalCertificateSerials: portalCertificateSerials, signingCertificateSerial: signingCertificateSerial)
                 finalStatus = result
                 self.context.targetCertStatus = result
-                try processValidationResult(result, description: "Target signing certificate", appName: appName, team: team, importedIdentity: usesImportedIdentity)
+                try processValidationResult(result, description: NSLocalizedString("Target signing certificate", comment: ""), appName: appName, team: team, importedIdentity: usesImportedIdentity)
             }
             
             await self.persistStateIfChanged(bundleID: bundleID, status: finalStatus, initialStatus: initialStatus)
@@ -204,7 +204,7 @@ final class VerifyCertificateOperation: BasePipelineOperation<InstallAppOperatio
             if isCustomCertActive {
                 throw OperationError.customCertificateRevoked(
                     appName: appName,
-                    activeTeam: activeTeamID ?? "Unknown Custom Team"
+                    activeTeam: activeTeamID ?? NSLocalizedString("Unknown Custom Team", comment: "")
                 )
             }
             throw OperationError.certificateRevoked(appName: appName)
@@ -216,7 +216,7 @@ final class VerifyCertificateOperation: BasePipelineOperation<InstallAppOperatio
             if isCustomCertActive {
                 throw OperationError.customCertificateExpired(
                     appName: appName,
-                    activeTeam: activeTeamID ?? "Unknown Custom Team"
+                    activeTeam: activeTeamID ?? NSLocalizedString("Unknown Custom Team", comment: "")
                 )
             }
             throw OperationError.certificateExpired(appName: appName)

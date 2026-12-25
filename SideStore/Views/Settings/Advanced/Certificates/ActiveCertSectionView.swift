@@ -77,7 +77,7 @@ struct ActiveCertSectionView: View {
                         if viewModel.revealedSerials.contains(key) { viewModel.revealedSerials.remove(key) }
                         else { viewModel.revealedSerials.insert(key) }
                     } label: {
-                        Label(isMasked ? "Reveal Details" : "Hide Details",
+                        Label(LocalizedStringKey(isMasked ? "Reveal Details" : "Hide Details"),
                               systemImage: isMasked ? "eye" : "eye.slash")
                     }
                     #if !os(tvOS)
@@ -94,9 +94,9 @@ struct ActiveCertSectionView: View {
                     }
                 }
             } else {
-                Text(viewModel.team == nil
+                Text(LocalizedStringKey(viewModel.team == nil
                      ? "No active local certificate found.Import a .p12 file to sign your apps."
-                     : "No active local certificate found.Create a new certificate or import a .p12 file to sign your apps.")
+                     : "No active local certificate found.Create a new certificate or import a .p12 file to sign your apps."))
                     .foregroundColor(.secondary)
                     .font(.subheadline)
             }

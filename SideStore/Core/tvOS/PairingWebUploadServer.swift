@@ -167,7 +167,7 @@ public final class PairingWebUploadServer: @unchecked Sendable {
                 self?.onUploadSuccess?(pairingFileString)
             }
         } else {
-            self.sendHTMLResponse(connection: connection, body: self.makeErrorHTMLPage("Could not parse a valid pairing file (.mobiledevicepairing)."))
+            self.sendHTMLResponse(connection: connection, body: self.makeErrorHTMLPage(NSLocalizedString("Could not parse a valid pairing file (.mobiledevicepairing).", comment: "")))
         }
     }
 
@@ -189,7 +189,7 @@ public final class PairingWebUploadServer: @unchecked Sendable {
         <head>
             <meta charset="utf-8">
             <meta name="viewport" content="width=device-width, initial-scale=1.0">
-            <title>SideStore Apple TV Pairing</title>
+            <title>\(NSLocalizedString("SideStore Apple TV Pairing", comment: ""))</title>
             <style>
                 body {
                     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
@@ -257,13 +257,13 @@ public final class PairingWebUploadServer: @unchecked Sendable {
         </head>
         <body>
             <div class="card">
-                <h1>SideStore Pairing</h1>
-                <p>Upload your pairing file to pair your Apple TV.</p>
+                <h1>\(NSLocalizedString("SideStore Pairing", comment: ""))</h1>
+                <p>\(NSLocalizedString("Upload your pairing file to pair your Apple TV.", comment: ""))</p>
                 <form action="/upload" method="post" enctype="multipart/form-data">
                     <div class="upload-box">
                         <input type="file" name="pairingFile" accept=".mobiledevicepairing,.plist,.xml" required>
                     </div>
-                    <button type="submit">Upload Pairing File</button>
+                    <button type="submit">\(NSLocalizedString("Upload Pairing File", comment: ""))</button>
                 </form>
             </div>
         </body>
@@ -278,7 +278,7 @@ public final class PairingWebUploadServer: @unchecked Sendable {
         <head>
             <meta charset="utf-8">
             <meta name="viewport" content="width=device-width, initial-scale=1.0">
-            <title>Pairing Successful</title>
+            <title>\(NSLocalizedString("Pairing Successful", comment: ""))</title>
             <style>
                 body {
                     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
@@ -304,8 +304,8 @@ public final class PairingWebUploadServer: @unchecked Sendable {
         </head>
         <body>
             <div class="card">
-                <h1>✓ Pairing Successful</h1>
-                <p>Your pairing file has been saved to Apple TV.<br>SideStore will now continue automatically.</p>
+                <h1>✓ \(NSLocalizedString("Pairing Successful", comment: ""))</h1>
+                <p>\(NSLocalizedString("Your pairing file has been saved to Apple TV.", comment: ""))<br>\(NSLocalizedString("SideStore will now continue automatically.", comment: ""))</p>
             </div>
         </body>
         </html>
@@ -318,7 +318,7 @@ public final class PairingWebUploadServer: @unchecked Sendable {
         <html lang="en">
         <head>
             <meta charset="utf-8">
-            <title>Upload Error</title>
+            <title>\(NSLocalizedString("Upload Error", comment: ""))</title>
             <style>
                 body { font-family: -apple-system, sans-serif; background: #121212; color: #FFF; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
                 .card { background: #1E1E1E; border-radius: 18px; padding: 32px; text-align: center; max-width: 400px; }
@@ -329,9 +329,9 @@ public final class PairingWebUploadServer: @unchecked Sendable {
         </head>
         <body>
             <div class="card">
-                <h1>Upload Failed</h1>
+                <h1>\(NSLocalizedString("Upload Failed", comment: ""))</h1>
                 <p>\(message)</p>
-                <p><a href="/">Try Again</a></p>
+                <p><a href="/">\(NSLocalizedString("Try Again", comment: ""))</a></p>
             </div>
         </body>
         </html>

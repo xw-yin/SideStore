@@ -390,7 +390,7 @@ struct ServiceDetailViewV2: View {
             Text("Resolution Failed")
                 .font(.headline)
                 .foregroundColor(.secondary)
-            Text(message)
+            Text(LocalizedStringKey(message))
                 .font(.subheadline)
                 .foregroundColor(.secondary)
                 .multilineTextAlignment(.center)

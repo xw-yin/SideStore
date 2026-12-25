@@ -36,7 +36,7 @@ final class ChangeAppIconOperation: BasePipelineOperation<InstallAppOperationCon
         
         let data = try Data(contentsOf: alternateIconURL)
         guard let image = UIImage(data: data) else {
-            throw OperationError.invalidParameters("Invalid icon image data")
+            throw OperationError.invalidParameters(NSLocalizedString("Invalid icon image data", comment: ""))
         }
         
         self.setProgress(40)

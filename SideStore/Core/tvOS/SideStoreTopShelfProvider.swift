@@ -42,7 +42,7 @@ public final class SideStoreTopShelfProvider: TVTopShelfContentProvider {
         }
 
         let section = TVTopShelfItemCollection(items: items)
-        section.title = "Installed Apps"
+        section.title = NSLocalizedString("Installed Apps", comment: "")
 
         let content = TVTopShelfSectionedContent(sections: [section])
         completionHandler(content)
