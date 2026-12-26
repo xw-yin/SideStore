@@ -46,16 +46,51 @@ public struct AnisetteConfig: Codable, Equatable {
 public actor AnisetteConfigManager {
     public static let shared = AnisetteConfigManager()
     
+    // A pending pair survives a failed header fetch. Refreshes continue to
+    // use the previous pair until interactive authentication has succeeded.
+    nonisolated var remoteState: AppleAnisetteLoginPolicy.State? {
+        guard let data = Keychain.shared.remoteADI else { return nil }
+        return try? Foundation.JSONDecoder().decode(AppleAnisetteLoginPolicy.State.self, from: data)
+    }
+
+    nonisolated func saveRemoteState(_ state: AppleAnisetteLoginPolicy.State) throws {
+        let encoded = try Foundation.JSONEncoder().encode(state)
+        Keychain.shared.remoteADI = encoded
+        guard Keychain.shared.remoteADI == encoded else { throw RemoteLoginFailure.storage }
+    }
+
+    nonisolated func activateRemoteState(for data: ALTAnisetteData) throws {
+        guard var state = remoteState, !state.active,
+              state.identifier == UUID(uuidString: data.deviceID),
+              state.serial == data.serialNumber else { return }
+        state.active = true
+        try saveRemoteState(state)
+    }
+
     public nonisolated var anisetteIdentifier: String? {
-        get { Keychain.shared.identifier }
-        set { Keychain.shared.identifier = newValue }
+        get {
+            if let state = remoteState, state.active { return state.identifier.uuidString }
+            return Keychain.shared.identifier
+        }
+        set {
+            Keychain.shared.identifier = newValue
+            Keychain.shared.remoteADI = nil
+        }
     }
-    
+
     public nonisolated var anisetteAdiBlob: String? {
-        get { Keychain.shared.adiPb }
-        set { Keychain.shared.adiPb = newValue }
+        get {
+            if let state = remoteState, state.active { return state.blob.base64EncodedString() }
+            return Keychain.shared.adiPb
+        }
+        set {
+            // Explicit imports supply both legacy fields and replace the active pair.
+            if let state = remoteState, state.active { Keychain.shared.identifier = state.identifier.uuidString }
+            Keychain.shared.adiPb = newValue
+            Keychain.shared.remoteADI = nil
+        }
     }
-    
+
     public func resolveDeviceIdentifier() -> UUID {
         if let storedId = anisetteIdentifier, !storedId.isEmpty {
             if let parsed = UUID(uuidString: storedId) {
@@ -67,7 +102,7 @@ public actor AnisetteConfigManager {
             }
         }
         let generated = UUID()
-        anisetteIdentifier = generated.uuidString
+        Keychain.shared.identifier = generated.uuidString
         return generated
     }
     

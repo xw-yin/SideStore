@@ -88,6 +88,10 @@ public class Keychain
     @KeychainItem(key: "adiPb")
     public var adiPb: String?
 
+    // Single record for the serial-aware remote provisioning state.
+    @KeychainItem(key: "remoteADI.v2")
+    var remoteADI: Data?
+
     @KeychainItem(key: "deviceUDID")
     public var deviceUDID: String?
 
@@ -165,6 +169,7 @@ public class Keychain
         debugLog("[Keychain] Cleared Apple ID credentials & tokens (email, password, adsid, xcodeToken).")
 
         if !keepAnisetteData {
+            self.remoteADI = nil
             self.adiPb = nil
             debugLog("[Keychain] Cleared Anisette ADI data (adiPb).")
         } else {

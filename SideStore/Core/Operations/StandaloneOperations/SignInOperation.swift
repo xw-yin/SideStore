@@ -63,7 +63,7 @@ final class SignInOperation: BaseStandaloneOperation<StandaloneOperationContext,
     }
 
     private func getAnisetteData() async throws -> ALTAnisetteData {
-        try await AnisetteProvider.fetch(handler: self.anisetteServerHandler)
+        try await AnisetteProvider.fetch(handler: self.anisetteServerHandler, signingIn: true)
     }
     
     // Main Pipeline Execution
@@ -164,6 +164,7 @@ final class SignInOperation: BaseStandaloneOperation<StandaloneOperationContext,
             }
         )
         
+        try AnisetteConfigManager.shared.activateRemoteState(for: anisetteData)
         AuthManager.shared.adsid = session.dsid
         AuthManager.shared.xcodeToken = session.authToken
         AuthManager.shared.currentAppleID = appleID

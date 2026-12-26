@@ -20,22 +20,22 @@ enum AnisetteProvider {
         defaults.set(true, forKey: AppleAnisetteLoginPolicy.migrationKey)
     }
 
-    static func fetch(handler: AnisetteServerHandler? = nil) async throws -> ALTAnisetteData {
+    static func fetch(handler: AnisetteServerHandler? = nil, signingIn: Bool = false) async throws -> ALTAnisetteData {
         try Task.checkCancellation()
-        let data: ALTAnisetteData = try await TaskChainCoalescer.shared.coalesce(key: "anisette.login") {
+        let data: ALTAnisetteData = try await TaskChainCoalescer.shared.coalesce(key: signingIn ? "anisette.login" : "anisette.refresh") {
             if !Bundle.isBundledWithLiveContainer && UserDefaults.standard.useOnDeviceAnisette {
                 do { return try await OnDeviceAnisetteManager.shared.fetchAnisetteData() }
                 catch is CancellationError { throw CancellationError() }
                 catch { debugLog("[AppleLogin] Local provider unavailable") }
             }
             migrateRemoteLoginIfNeeded()
-            return try await fetchRemote()
+            return try await fetchRemote(signingIn: signingIn)
         }
         try Task.checkCancellation()
         return data
     }
 
-    private static func fetchRemote() async throws -> ALTAnisetteData {
+    private static func fetchRemote(signingIn: Bool) async throws -> ALTAnisetteData {
         let defaults = UserDefaults.standard
         let configured = await AnisetteServersManager.shared.getActiveServerURLs()
         let selected = defaults.menuAnisetteURL.isEmpty ? AppConstants.Anisette.Servers.defaultServerURL : defaults.menuAnisetteURL
@@ -59,7 +59,18 @@ enum AnisetteProvider {
         guard !servers.isEmpty else { throw AnisetteError.noServersConfigured }
         debugLog("[AppleLogin] Anisette candidates: \(servers.count) server(s), rotation \(defaults.disableAnisetteRotation ? "off" : "on"), first \(servers[0].host ?? "server")")
         let provider = SideSign.AnisetteDataManager.shared
-        let identifier = await AnisetteConfigManager.shared.resolveDeviceIdentifier()
+        let config = AnisetteConfigManager.shared
+        let profile = await config.makeRequestHeaders()
+        let serial = AppleAnisetteLoginPolicy.serialNumber(profile.serialNumber)
+        let state = config.remoteState
+        let useV2 = signingIn || state?.active == true
+        let identifier: UUID
+        if useV2 {
+            identifier = state?.identifier ?? UUID()
+        } else {
+            identifier = await config.resolveDeviceIdentifier()
+        }
+        debugLog("[AppleLogin] Remote state: \(useV2 ? "v2" : "legacy refresh")")
         let identity = AppleAnisetteLoginPolicy.identity(clientInfo: "", userAgent: "")
         var recovery = AppleAnisetteLoginPolicy.Recovery()
         var failures: [String] = []
@@ -67,7 +78,8 @@ enum AnisetteProvider {
             try Task.checkCancellation()
             let fingerprint = identity.cacheKey(server: server)
             do {
-                var headers = await AnisetteConfigManager.shared.makeRequestHeaders()
+                var headers = profile
+                if useV2 { headers.serialNumber = serial }
                 headers.clientInfo = identity.clientInfo
                 headers.userAgent = identity.userAgent
                 // isideload derives MD-LU as SHA256(identifier) and sends the
@@ -78,17 +90,30 @@ enum AnisetteProvider {
                 let identifierBytes = withUnsafeBytes(of: &uuidBytes) { Data($0) }
                 headers.localUserID = SHA256.hash(data: identifierBytes).map { String(format: "%02x", $0) }.joined()
                 headers.deviceID = identifier.uuidString.lowercased()
-                let config = AnisetteConfigManager.shared
-                let blob = config.anisetteAdiBlob.flatMap { Data(base64Encoded: $0) }
+                let blob: Data?
+                if useV2 {
+                    blob = config.remoteState?.matchingBlob(identifier: identifier, serial: serial)
+                } else {
+                    blob = config.anisetteAdiBlob.flatMap { Data(base64Encoded: $0) }
+                }
                 let persist: @Sendable (Data) throws -> Void = { fresh in
-                    let store = AnisetteConfigManager.shared
-                    guard let saved = store.anisetteIdentifier,
-                          UUID(uuidString: saved) == identifier || Data(base64Encoded: saved) == identifierBytes else {
-                        throw RemoteLoginFailure.storage
+                    if useV2 {
+                        let current = config.remoteState
+                        guard current == state || current?.identifier == identifier else {
+                            throw RemoteLoginFailure.storage
+                        }
+                        try config.saveRemoteState(.init(identifier: identifier, serial: serial,
+                                                         blob: fresh, active: current?.active == true))
+                    } else {
+                        // Never overwrite a pending login from a background refresh.
+                        guard config.remoteState == nil, let saved = config.anisetteIdentifier,
+                              UUID(uuidString: saved) == identifier || Data(base64Encoded: saved) == identifierBytes else {
+                            throw RemoteLoginFailure.storage
+                        }
+                        let encoded = fresh.base64EncodedString()
+                        config.anisetteAdiBlob = encoded
+                        guard config.anisetteAdiBlob == encoded else { throw RemoteLoginFailure.storage }
                     }
-                    let encoded = fresh.base64EncodedString()
-                    store.anisetteAdiBlob = encoded
-                    guard store.anisetteAdiBlob == encoded else { throw RemoteLoginFailure.storage }
                     UserDefaults.standard.set(fingerprint, forKey: AppleAnisetteLoginPolicy.identityKey)
                 }
                 let result: (data: ALTAnisetteData, newAdiBlob: Data?)
@@ -145,6 +170,24 @@ enum AppleAnisetteLoginPolicy {
     // Use the same client identity for provisioning and GrandSlam.
     static let clientInfo = "<MacBookPro17,1> <Mac OS X;27.2.1;26B131> <com.apple.AuthKit/1 (com.apple.akd/1.0)>"
     static let userAgent = "akd/1.0 CFNetwork/3896.200.61 Darwin/27.2.0"
+
+    // isideload 1.0.1 uses a separate state namespace for this serial.
+    static func serialNumber(_ configured: String?) -> String {
+        let value = configured?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return value.isEmpty || value == "0" ? "C02000000000" : value
+    }
+
+    struct State: Codable, Equatable, Sendable {
+        let identifier: UUID
+        let serial: String
+        let blob: Data
+        var active: Bool
+
+        func matchingBlob(identifier: UUID, serial: String) -> Data? {
+            guard self.identifier == identifier, self.serial == serial, !blob.isEmpty else { return nil }
+            return blob
+        }
+    }
 
     struct Identity: Equatable {
         let clientInfo: String
