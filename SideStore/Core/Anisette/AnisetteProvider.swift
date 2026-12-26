@@ -1,91 +1,180 @@
-//
-//  AnisetteProvider.swift
-//  SideStore
-//
-//  Created by Magesh K on 8/9/26.
-//  Copyright © 2026 SideStore. All rights reserved.
-//
-
+// ADI login aligned with iLoader/isideload: one fixed client identity for
+// provisioning and GrandSlam, MD-LU derived from the identifier. Never
+// change the developer certificate when changing Anisette.
+import CryptoKit
 import Foundation
 import SideSign
 
 enum AnisetteProvider {
-    static func fetch(handler: AnisetteServerHandler? = nil) async throws -> ALTAnisetteData {
-        if UserDefaults.standard.useOnDeviceAnisette {
-            debugLog("[AnisetteProvider] Fetching anisette via On-Device Anisette (ODA)...")
-            do {
-                return try await OnDeviceAnisetteManager.shared.fetchAnisetteData()
-            } catch {
-                debugLog("[AnisetteProvider] On-Device Anisette failed (\(error.localizedDescription)). Falling back to remote servers...")
-                return try await fetchRemote(handler: handler)
-            }
-        } else {
-            debugLog("[AnisetteProvider] Fetching anisette via remote server...")
-            return try await fetchRemote(handler: handler)
+    private static func migrateRemoteLoginIfNeeded() {
+        let defaults = UserDefaults.standard
+        guard Bundle.isBundledWithLiveContainer else { return }
+        if !defaults.bool(forKey: AppleAnisetteLoginPolicy.rotationMigrationKey) {
+            defaults.disableAnisetteRotation = false
+            defaults.set(true, forKey: AppleAnisetteLoginPolicy.rotationMigrationKey)
         }
+        guard !defaults.bool(forKey: AppleAnisetteLoginPolicy.migrationKey) else { return }
+        defaults.useOnDeviceAnisette = false
+        defaults.disableAnisetteRotation = false
+        // Preserve the prior Keychain pair until a replacement is durably stored.
+        defaults.set(true, forKey: AppleAnisetteLoginPolicy.migrationKey)
     }
 
-    private static func fetchRemote(handler: AnisetteServerHandler? = nil) async throws -> ALTAnisetteData {
-        let serverUrlStrings = await AnisetteServersManager.shared.getActiveServerURLs()
-        let servers = serverUrlStrings.compactMap { URL(string: $0) }
-        guard !servers.isEmpty else {
-            throw AnisetteError.noServersConfigured
-        }
-
-        let lastServer = UserDefaults.standard.menuAnisetteURL
-        let startIndex = servers.firstIndex(where: { $0.absoluteString == lastServer }) ?? 0
-
-        let provider = SideSign.AnisetteDataManager.shared
-        let existingBlob = AnisetteConfigManager.shared.anisetteAdiBlob.flatMap { Data(base64Encoded: $0) }
-        let identifier = await AnisetteConfigManager.shared.resolveDeviceIdentifier()
-        let headers = await AnisetteConfigManager.shared.makeRequestHeaders()
-
-        let (anisetteData, newAdiBlob) = try await provider.fetchAnisetteDataWithFailover(
-            servers: UserDefaults.standard.disableAnisetteRotation ? [servers[startIndex]] : servers,
-            startIndex: startIndex,
-            identifier: identifier,
-            existingAdiBlob: existingBlob,
-            headers: headers,
-            onError: { error in
-                if let anisetteError = error as? SideSign.AnisetteError {
-                    switch anisetteError {
-                    case .incorrectlyProvisioned:
-                        debugLog("[AnisetteProvider] State de-synced / corrupt ADI blob detected. Purging stored adi.pb...")
-                        AnisetteConfigManager.shared.anisetteAdiBlob = nil
-                        return true
-                    case .badServerResponse(_, let payload) where payload.contains("-45061"):
-                        debugLog("[AnisetteProvider] State de-synced / corrupt ADI blob detected (-45061). Purging stored adi.pb...")
-                        AnisetteConfigManager.shared.anisetteAdiBlob = nil
-                        return true
-                    case .outdatedV1Server(let serverURL, _):
-                        if UserDefaults.standard.defaultServerURL == serverURL.absoluteString {
-                            return true
-                        }
-                        if let handler = handler {
-                            let shouldContinue = try await handler.warnOutdatedAnisetteServer()
-                            if shouldContinue {
-                                UserDefaults.standard.defaultServerURL = serverURL.absoluteString
-                            }
-                            return shouldContinue
-                        }
-                    default:
-                        break
-                    }
-                }
-                return false
-            },
-            onSuccess: { successfulServer in
-                // SideSign's SIM resync uses activeMode to locate this server.
-                provider.setMode(.remote(server: successfulServer))
-                UserDefaults.standard.menuAnisetteURL = successfulServer.absoluteString
-                debugLog("[AnisetteProvider] Successfully fetched Anisette data from \(successfulServer.absoluteString)")
+    static func fetch(handler: AnisetteServerHandler? = nil) async throws -> ALTAnisetteData {
+        try Task.checkCancellation()
+        let data: ALTAnisetteData = try await TaskChainCoalescer.shared.coalesce(key: "anisette.login") {
+            if !Bundle.isBundledWithLiveContainer && UserDefaults.standard.useOnDeviceAnisette {
+                do { return try await OnDeviceAnisetteManager.shared.fetchAnisetteData() }
+                catch is CancellationError { throw CancellationError() }
+                catch { debugLog("[AppleLogin] Local provider unavailable") }
             }
-        )
-
-        if let freshBlob = newAdiBlob {
-            AnisetteConfigManager.shared.anisetteAdiBlob = freshBlob.base64EncodedString()
+            migrateRemoteLoginIfNeeded()
+            return try await fetchRemote()
         }
+        try Task.checkCancellation()
+        return data
+    }
 
-        return anisetteData
+    private static func fetchRemote() async throws -> ALTAnisetteData {
+        let defaults = UserDefaults.standard
+        let configured = await AnisetteServersManager.shared.getActiveServerURLs()
+        let selected = defaults.menuAnisetteURL.isEmpty ? AppConstants.Anisette.Servers.defaultServerURL : defaults.menuAnisetteURL
+        var seen = Set<String>()
+        let candidates = ([selected] + configured + [AppConstants.Anisette.Servers.defaultServerURL,
+                                                    AppConstants.Anisette.Servers.secondaryServerURL]).compactMap { value -> URL? in
+            guard let url = URL(string: value), url.scheme == "https", url.host != nil,
+                  seen.insert(value.trimmingCharacters(in: CharacterSet(charactersIn: "/")).lowercased()).inserted else { return nil }
+            return url
+        }
+        // Identity is a fixed local value now, so no host gets priority by
+        // advertised identity. Keep the selected server first, then the
+        // configured list; win.ani.sidestore.io (502 since 2026-12-24)
+        // goes last instead of first, where the old Windows-first sort put
+        // it ahead of the selected working server on every attempt.
+        let ordered = candidates.filter { $0.host != "win.ani.sidestore.io" }
+            + candidates.filter { $0.host == "win.ani.sidestore.io" }
+        // Rotation off means "only the selected server" (candidates[0]),
+        // never whichever host a sort happened to put first.
+        let servers = defaults.disableAnisetteRotation ? Array(candidates.prefix(1)) : ordered
+        guard !servers.isEmpty else { throw AnisetteError.noServersConfigured }
+        debugLog("[AppleLogin] Anisette candidates: \(servers.count) server(s), rotation \(defaults.disableAnisetteRotation ? "off" : "on"), first \(servers[0].host ?? "server")")
+        let provider = SideSign.AnisetteDataManager.shared
+        let identifier = await AnisetteConfigManager.shared.resolveDeviceIdentifier()
+        let identity = AppleAnisetteLoginPolicy.identity(clientInfo: "", userAgent: "")
+        var recovery = AppleAnisetteLoginPolicy.Recovery()
+        var failures: [String] = []
+        for (index, server) in servers.enumerated() {
+            try Task.checkCancellation()
+            let fingerprint = identity.cacheKey(server: server)
+            do {
+                var headers = await AnisetteConfigManager.shared.makeRequestHeaders()
+                headers.clientInfo = identity.clientInfo
+                headers.userAgent = identity.userAgent
+                // isideload derives MD-LU as SHA256(identifier) and sends the
+                // device id as the lowercase UUID of the same 16 bytes; the
+                // placeholder MD-LU (...0001) and uppercase id do not match
+                // the identity the server provisions for.
+                var uuidBytes = identifier.uuid
+                let identifierBytes = withUnsafeBytes(of: &uuidBytes) { Data($0) }
+                headers.localUserID = SHA256.hash(data: identifierBytes).map { String(format: "%02x", $0) }.joined()
+                headers.deviceID = identifier.uuidString.lowercased()
+                let config = AnisetteConfigManager.shared
+                let blob = config.anisetteAdiBlob.flatMap { Data(base64Encoded: $0) }
+                let persist: @Sendable (Data) throws -> Void = { fresh in
+                    let store = AnisetteConfigManager.shared
+                    guard let saved = store.anisetteIdentifier,
+                          UUID(uuidString: saved) == identifier || Data(base64Encoded: saved) == identifierBytes else {
+                        throw RemoteLoginFailure.storage
+                    }
+                    let encoded = fresh.base64EncodedString()
+                    store.anisetteAdiBlob = encoded
+                    guard store.anisetteAdiBlob == encoded else { throw RemoteLoginFailure.storage }
+                    UserDefaults.standard.set(fingerprint, forKey: AppleAnisetteLoginPolicy.identityKey)
+                }
+                let result: (data: ALTAnisetteData, newAdiBlob: Data?)
+                do {
+                    result = try await provider.fetchAnisetteData(mode: .remote(server: server), identifier: identifier,
+                                                                 existingAdiBlob: blob, headers: headers, persist: persist)
+                } catch SideSign.AnisetteError.incorrectlyProvisioned {
+                    guard recovery.consume(hasStoredBlob: blob?.isEmpty == false) else {
+                        throw RemoteLoginFailure.rejectedState
+                    }
+                    provider.clearCache()
+                    debugLog("[AppleLogin] v3 rejected stored state, attempting one recovery")
+                    result = try await provider.fetchAnisetteData(mode: .remote(server: server), identifier: identifier,
+                                                                 headers: headers, persist: persist)
+                }
+                guard result.data.clientInfo == identity.clientInfo, result.data.userAgent == identity.userAgent else {
+                    throw DeveloperPortalError.invalidAnisetteData(cause: "Returned Anisette identity differs from the selected server identity")
+                }
+                provider.setMode(.remote(server: server))
+                defaults.menuAnisetteURL = server.absoluteString
+                defaults.set(fingerprint, forKey: AppleAnisetteLoginPolicy.identityKey)
+                debugLog("[AppleLogin] ADI ready, candidate \(index + 1)")
+                return result.data
+            } catch is CancellationError { throw CancellationError() }
+            catch let failure as RemoteLoginFailure {
+                throw DeveloperPortalError.invalidAnisetteData(cause: failure.localizedDescription)
+            } catch SideSign.AnisetteError.incorrectlyProvisioned {
+                throw RemoteLoginFailure.rejectedState
+            } catch {
+                try Task.checkCancellation()
+                let reason: String
+                if case let SideSign.AnisetteError.badServerResponse(status, _) = error {
+                    reason = "v3 HTTP \(status)"
+                } else if let network = error as? URLError {
+                    reason = "network \(network.errorCode)"
+                } else {
+                    reason = "invalid v3 response"
+                }
+                failures.append("#\(index + 1) \(reason)")
+                debugLog("[AppleLogin] Candidate \(index + 1) failed: \(reason)")
+            }
+        }
+        throw DeveloperPortalError.invalidAnisetteData(
+            cause: "All \(servers.count) Anisette servers failed. " + failures.joined(separator: "; "))
     }
 }
+
+// BEGIN APPLE ANISETTE LOGIN POLICY
+// Authentication identity is independent from developer signing certificates.
+enum AppleAnisetteLoginPolicy {
+    static let migrationKey = "AppleLogin.iloaderADI.v3"
+    static let rotationMigrationKey = "AppleLogin.rotation.v4"
+    static let identityKey = "AppleLogin.remoteIdentity"
+    // Use the same client identity for provisioning and GrandSlam.
+    static let clientInfo = "<MacBookPro17,1> <Mac OS X;27.2.1;26B131> <com.apple.AuthKit/1 (com.apple.akd/1.0)>"
+    static let userAgent = "akd/1.0 CFNetwork/3896.200.61 Darwin/27.2.0"
+
+    struct Identity: Equatable {
+        let clientInfo: String
+        let userAgent: String
+        func cacheKey(server: URL) -> String {
+            // The server is deliberately not part of the identity: the ADI
+            // blob is the machine provisioning state, and discarding it
+            // whenever rotation lands on a different host re-provisions a
+            // new machine identity, which invalidates the stored Xcode
+            // token ("login expired" on the next refresh). One fixed
+            // identity + one blob must survive server switches.
+            _ = server
+            return clientInfo + "|" + userAgent
+        }
+    }
+    static func identity(clientInfo advertised: String, userAgent advertisedAgent: String) -> Identity {
+        // Server advertisement is ignored on purpose; see above.
+        _ = (advertised, advertisedAgent)
+        return Identity(clientInfo: clientInfo, userAgent: userAgent)
+    }
+    static func isLegacyIdentity(_ info: String) -> Bool {
+        info != clientInfo
+    }
+    struct Recovery {
+        private var attempted = false
+        mutating func consume(hasStoredBlob: Bool) -> Bool {
+            guard hasStoredBlob, !attempted else { return false }
+            attempted = true
+            return true
+        }
+    }
+}
+// END APPLE ANISETTE LOGIN POLICY
