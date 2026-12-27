@@ -90,6 +90,9 @@ public class Keychain
 
     // Single record for the serial-aware remote provisioning state.
     @KeychainItem(key: "remoteADI.v2")
+    var previousRemoteADI: Data?
+
+    @KeychainItem(key: "remoteADI.v3")
     var remoteADI: Data?
 
     @KeychainItem(key: "deviceUDID")
@@ -170,6 +173,7 @@ public class Keychain
 
         if !keepAnisetteData {
             self.remoteADI = nil
+            self.previousRemoteADI = nil
             self.adiPb = nil
             debugLog("[Keychain] Cleared Anisette ADI data (adiPb).")
         } else {

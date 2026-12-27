@@ -63,14 +63,17 @@ enum AnisetteProvider {
         let profile = await config.makeRequestHeaders()
         let serial = AppleAnisetteLoginPolicy.serialNumber(profile.serialNumber)
         let state = config.remoteState
-        let useV2 = signingIn || state?.active == true
+        let useV3 = signingIn || state?.active == true
+        let previous = useV3 ? nil : config.activeRemoteState
         let identifier: UUID
-        if useV2 {
+        if useV3 {
             identifier = state?.identifier ?? UUID()
+        } else if let previous {
+            identifier = previous.identifier
         } else {
             identifier = await config.resolveDeviceIdentifier()
         }
-        debugLog("[AppleLogin] Remote state: \(useV2 ? "v2" : "legacy refresh")")
+        debugLog("[AppleLogin] Remote state: \(useV3 ? "v3" : "legacy refresh")")
         let identity = AppleAnisetteLoginPolicy.identity(clientInfo: "", userAgent: "")
         var recovery = AppleAnisetteLoginPolicy.Recovery()
         var failures: [String] = []
@@ -79,7 +82,8 @@ enum AnisetteProvider {
             let fingerprint = identity.cacheKey(server: server)
             do {
                 var headers = profile
-                if useV2 { headers.serialNumber = serial }
+                if useV3 { headers.serialNumber = serial }
+                else if let previous { headers.serialNumber = previous.serial }
                 headers.clientInfo = identity.clientInfo
                 headers.userAgent = identity.userAgent
                 // isideload derives MD-LU as SHA256(identifier) and sends the
@@ -91,13 +95,13 @@ enum AnisetteProvider {
                 headers.localUserID = SHA256.hash(data: identifierBytes).map { String(format: "%02x", $0) }.joined()
                 headers.deviceID = identifier.uuidString.lowercased()
                 let blob: Data?
-                if useV2 {
+                if useV3 {
                     blob = config.remoteState?.matchingBlob(identifier: identifier, serial: serial)
                 } else {
-                    blob = config.anisetteAdiBlob.flatMap { Data(base64Encoded: $0) }
+                    blob = previous?.blob ?? config.anisetteAdiBlob.flatMap { Data(base64Encoded: $0) }
                 }
                 let persist: @Sendable (Data) throws -> Void = { fresh in
-                    if useV2 {
+                    if useV3 {
                         let current = config.remoteState
                         guard current == state || current?.identifier == identifier else {
                             throw RemoteLoginFailure.storage
@@ -106,7 +110,7 @@ enum AnisetteProvider {
                                                          blob: fresh, active: current?.active == true))
                     } else {
                         // Never overwrite a pending login from a background refresh.
-                        guard config.remoteState == nil, let saved = config.anisetteIdentifier,
+                        guard previous == nil, config.remoteState == nil, let saved = config.anisetteIdentifier,
                               UUID(uuidString: saved) == identifier || Data(base64Encoded: saved) == identifierBytes else {
                             throw RemoteLoginFailure.storage
                         }
@@ -121,7 +125,7 @@ enum AnisetteProvider {
                     result = try await provider.fetchAnisetteData(mode: .remote(server: server), identifier: identifier,
                                                                  existingAdiBlob: blob, headers: headers, persist: persist)
                 } catch SideSign.AnisetteError.incorrectlyProvisioned {
-                    guard recovery.consume(hasStoredBlob: blob?.isEmpty == false) else {
+                    guard previous == nil, recovery.consume(hasStoredBlob: blob?.isEmpty == false) else {
                         throw RemoteLoginFailure.rejectedState
                     }
                     provider.clearCache()

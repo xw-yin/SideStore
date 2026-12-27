@@ -53,6 +53,15 @@ public actor AnisetteConfigManager {
         return try? Foundation.JSONDecoder().decode(AppleAnisetteLoginPolicy.State.self, from: data)
     }
 
+    // Only refresh may use an existing v2 session while v3 is pending.
+    nonisolated var activeRemoteState: AppleAnisetteLoginPolicy.State? {
+        if let state = remoteState, state.active { return state }
+        guard let data = Keychain.shared.previousRemoteADI,
+              let old = try? Foundation.JSONDecoder().decode(AppleAnisetteLoginPolicy.State.self, from: data),
+              old.active else { return nil }
+        return old
+    }
+
     nonisolated func saveRemoteState(_ state: AppleAnisetteLoginPolicy.State) throws {
         let encoded = try Foundation.JSONEncoder().encode(state)
         Keychain.shared.remoteADI = encoded
@@ -69,25 +78,27 @@ public actor AnisetteConfigManager {
 
     public nonisolated var anisetteIdentifier: String? {
         get {
-            if let state = remoteState, state.active { return state.identifier.uuidString }
+            if let state = activeRemoteState { return state.identifier.uuidString }
             return Keychain.shared.identifier
         }
         set {
             Keychain.shared.identifier = newValue
             Keychain.shared.remoteADI = nil
+            Keychain.shared.previousRemoteADI = nil
         }
     }
 
     public nonisolated var anisetteAdiBlob: String? {
         get {
-            if let state = remoteState, state.active { return state.blob.base64EncodedString() }
+            if let state = activeRemoteState { return state.blob.base64EncodedString() }
             return Keychain.shared.adiPb
         }
         set {
             // Explicit imports supply both legacy fields and replace the active pair.
-            if let state = remoteState, state.active { Keychain.shared.identifier = state.identifier.uuidString }
+            if let state = activeRemoteState { Keychain.shared.identifier = state.identifier.uuidString }
             Keychain.shared.adiPb = newValue
             Keychain.shared.remoteADI = nil
+            Keychain.shared.previousRemoteADI = nil
         }
     }
 
