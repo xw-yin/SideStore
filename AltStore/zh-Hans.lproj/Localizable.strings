@@ -2625,6 +2625,7 @@
 "The property list contains syntax errors: %@" = "属性列表存在语法错误：%@";
 "The selected file is a certificate, not a private key." = "所选文件是证书，不是私钥。";
 "This certificate is already revoked on Apple's servers." = "该证书已在 Apple 服务器上吊销。";
+"Wi-Fi direct timed out. Check Wi-Fi, Local Network permission and the pairing port." = "Wi-Fi 直连超时，请检查无线局域网、本地网络权限和配对端口。";
 "Timed out waiting for device connection. Please verify SideStore VPN is active." = "等待设备连接超时，请确认 SideStore VPN 已启用。";
 "Top Shelf" = "Top Shelf";
 "UTF-8 encoding failed" = "UTF-8 编码失败";

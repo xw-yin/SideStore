@@ -164,12 +164,16 @@ final class PipelineRunner: Sendable
         
         /* Minimuxer Readiness Check */
         do {
+            let connectionMode = await getDeviceConnectionMode()
             try await withThrowingTaskGroup(of: Void.self) { taskGroup in
                 taskGroup.addTask {
                     try await ensureMinimuxerReady()
                 }
                 taskGroup.addTask {
                     try await Task.sleep(nanoseconds: 12_000_000_000)
+                    if connectionMode == .wifiDirect {
+                        throw OperationError.notReachable(reason: NSLocalizedString("Wi-Fi direct timed out. Check Wi-Fi, Local Network permission and the pairing port.", comment: ""))
+                    }
                     throw OperationError.notReachable(reason: NSLocalizedString("Timed out waiting for device connection. Please verify SideStore VPN is active.", comment: ""))
                 }
                 _ = try await taskGroup.next()
