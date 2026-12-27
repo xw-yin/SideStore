@@ -63,7 +63,7 @@ final class SignInOperation: BaseStandaloneOperation<StandaloneOperationContext,
     }
 
     private func getAnisetteData() async throws -> ALTAnisetteData {
-        try await AnisetteProvider.fetch(handler: self.anisetteServerHandler)
+        try await AnisetteProvider.fetch(handler: self.anisetteServerHandler, signingIn: true)
     }
     
     // Main Pipeline Execution
@@ -137,12 +137,7 @@ final class SignInOperation: BaseStandaloneOperation<StandaloneOperationContext,
                 return (account, session)
             } catch {
                 self.debugLog("[SignInOperation] authenticationLoop: Attempt failed with error: \(error)")
-                let errorString = "\(error)"
-                if errorString.contains("-80045") || errorString.contains("-45061") {
-                    self.debugLog("[SignInOperation] Detected auth error -80045/-45061. Purging stored anisette ADI blob...")
-                    AnisetteConfigManager.shared.anisetteAdiBlob = nil
-                    SideSign.AnisetteDataManager.shared.clearCache()
-                }
+                // Only a v3 state rejection may trigger recovery in AnisetteProvider.
                 await handler.handleSignInResult(.failure(error))
             }
         }
@@ -169,6 +164,7 @@ final class SignInOperation: BaseStandaloneOperation<StandaloneOperationContext,
             }
         )
         
+        try AnisetteConfigManager.shared.activateRemoteState(for: anisetteData)
         AuthManager.shared.adsid = session.dsid
         AuthManager.shared.xcodeToken = session.authToken
         AuthManager.shared.currentAppleID = appleID

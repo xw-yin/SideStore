@@ -76,16 +76,6 @@ final class InstalledAppsCollectionFooterView: UICollectionReusableView
         self.button?.setTitle(NSLocalizedString("View App IDs", comment: ""), for: .normal)
     }
     
-    /// The footer content is centered on the full-width footer, which sits partly under the sidebar.
-    /// Shift it to the middle of the visible area instead.
-    func applyCenterOffset(from referenceView: UIView)
-    {
-        let offset = (referenceView.layoutMargins.left - referenceView.layoutMargins.right) / 2
-        for subview in self.subviews
-        {
-            subview.transform = CGAffineTransform(translationX: offset, y: 0)
-        }
-    }
 }
 
 final class NoUpdatesCollectionViewCell: UICollectionViewCell

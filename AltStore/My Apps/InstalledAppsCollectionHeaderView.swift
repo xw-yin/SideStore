@@ -55,9 +55,7 @@ final class InstalledAppsCollectionHeaderView: UICollectionReusableView
         #if os(tvOS)
         let horizontalInset = max(self.safeAreaInsets.left, self.safeAreaInsets.right) + 16
         #else
-        // Match the My Apps card margin in both orientations; adding the
-        // landscape safe area here insets the header far too much.
-        let horizontalInset: CGFloat = 20
+        let horizontalInset: CGFloat = 0
         #endif
         self.layoutMargins = UIEdgeInsets(top: 0, left: horizontalInset, bottom: 0, right: horizontalInset)
     }

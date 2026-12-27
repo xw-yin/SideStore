@@ -136,6 +136,7 @@ class MyAppsViewController: UICollectionViewController
         let refreshControl = UIRefreshControl()
         refreshControl.addTarget(self, action: #selector(MyAppsViewController.checkForUpdates(_:)), for: .primaryActionTriggered)
         self.collectionView.refreshControl = refreshControl
+        self.collectionView.contentInsetAdjustmentBehavior = .always
         if let layout = self.collectionView.collectionViewLayout as? UICollectionViewFlowLayout {
             layout.sectionInsetReference = .fromContentInset
         }
@@ -221,10 +222,9 @@ class MyAppsViewController: UICollectionViewController
     override func viewDidLayoutSubviews()
     {
         super.viewDidLayoutSubviews()
-        self.applyPhoneTitleMargin()
         
         // Sidebar show/hide and rotation change the margins without recreating cells, so reapply them.
-        let margins = [self.view.layoutMargins.left, self.view.layoutMargins.right]
+        let margins = [self.collectionView.adjustedContentInset.left, self.collectionView.adjustedContentInset.right]
         if margins != self.appliedHorizontalMargins { debugLog("[Margins] My Apps: view margins \(margins), width \(self.view.bounds.width), safe left \(self.view.safeAreaInsets.left)") }
         guard margins != self.appliedHorizontalMargins else
         {
@@ -277,32 +277,16 @@ class MyAppsViewController: UICollectionViewController
         self.cachedUpdateSizes.removeAll()
 
         coordinator.animate(alongsideTransition: { _ in
-            self.updateVisibleCellLayoutMargins()
+            self.refreshHorizontalMargins()
             self.collectionView.collectionViewLayout.invalidateLayout()
             self.view.setNeedsLayout()
         }, completion: { _ in
             // alongsideTransition can run while bounds are still the old
             // size; re-invalidate once the transition has settled.
             self.cachedUpdateSizes.removeAll()
-            self.updateVisibleCellLayoutMargins()
+            self.refreshHorizontalMargins()
             self.collectionView.collectionViewLayout.invalidateLayout()
         })
-    }
-
-    private func updateVisibleCellLayoutMargins()
-    {
-        // Cell/header margins are copied from the view at configuration
-        // time; visible ones keep the old orientation's safe-area values
-        // (e.g. notch side in landscape) until reconfigured.
-        for cell in self.collectionView.visibleCells
-        {
-            cell.applyHorizontalMargins(from: self.view)
-        }
-
-        for headerView in self.collectionView.visibleSupplementaryViews(ofKind: UICollectionView.elementKindSectionHeader)
-        {
-            headerView.applyHorizontalMargins(from: self.view)
-        }
     }
 
     override func viewDidAppear(_ animated: Bool)
@@ -414,7 +398,7 @@ private extension MyAppsViewController
         dynamicDataSource.cellIdentifierHandler = { _ in "NoUpdatesCell" }
         dynamicDataSource.dynamicCellConfigurationHandler = { (cell, indexPath) in
             let cell = cell as! NoUpdatesCollectionViewCell
-            cell.applyHorizontalMargins(from: self.view)
+            cell.applyListMargins(from: self.view)
             
             cell.blurView.layer.cornerRadius = 20
             cell.blurView.layer.masksToBounds = true
@@ -452,7 +436,7 @@ private extension MyAppsViewController
             guard let app = installedApp.storeApp, let latestSupportedVersion = app.latestSupportedVersion else { return }
             
             let cell = cell as! UpdateCollectionViewCell
-            cell.applyHorizontalMargins(from: self.view)
+            cell.applyListMargins(from: self.view)
             
             cell.tintColor = app.tintColor ?? .altPrimary
             cell.versionDescriptionTextView.maximumNumberOfLines = 3
@@ -598,7 +582,7 @@ private extension MyAppsViewController
             let tintColor = installedApp.storeApp?.tintColor ?? .altPrimary
             
             let cell = cell as! InstalledAppCollectionViewCell
-            cell.applyHorizontalMargins(from: self.view)
+            cell.applyListMargins(from: self.view)
             cell.tintColor = tintColor
             
             cell.deactivateBadge?.isHidden = false
@@ -690,7 +674,7 @@ private extension MyAppsViewController
             let tintColor = installedApp.storeApp?.tintColor ?? .altPrimary
             
             let cell = cell as! InstalledAppCollectionViewCell
-            cell.applyHorizontalMargins(from: self.view)
+            cell.applyListMargins(from: self.view)
             cell.tintColor = UIColor.gray
             
             if cell.bundleIdentifier != installedApp.bundleIdentifier
@@ -782,7 +766,7 @@ private extension MyAppsViewController
     {
         guard !self.isReconcilingLayout else { return }
         
-        let (left, right) = UIView.contentMargins(from: self.view)
+        let (left, right) = UIView.listMargins(from: self.view)
         let expectedWidth = self.collectionView.availableItemWidth
         let staleMargins = self.collectionView.visibleCells.contains {
             abs($0.layoutMargins.left - left) > 0.5 || abs($0.layoutMargins.right - right) > 0.5
@@ -806,18 +790,17 @@ private extension MyAppsViewController
     {
         for cell in self.collectionView.visibleCells
         {
-            cell.applyHorizontalMargins(from: self.view)
+            cell.applyListMargins(from: self.view)
         }
         
         for headerView in self.collectionView.visibleSupplementaryViews(ofKind: UICollectionView.elementKindSectionHeader)
         {
-            headerView.applyHorizontalMargins(from: self.view)
+            headerView.applyListMargins(from: self.view)
         }
         
         for footerView in self.collectionView.visibleSupplementaryViews(ofKind: UICollectionView.elementKindSectionFooter)
         {
-            footerView.applyHorizontalMargins(from: self.view)
-            (footerView as? InstalledAppsCollectionFooterView)?.applyCenterOffset(from: self.view)
+            footerView.applyListMargins(from: self.view)
         }
     }
     
@@ -2368,7 +2351,7 @@ extension MyAppsViewController
             let headerView = collectionView.dequeueReusableSupplementaryView(ofKind: UICollectionView.elementKindSectionHeader, withReuseIdentifier: "ActiveAppsHeader", for: indexPath) as! InstalledAppsCollectionHeaderView
             
             UIView.performWithoutAnimation {
-                headerView.applyHorizontalMargins(from: self.view)
+                headerView.applyListMargins(from: self.view)
                 
                 if self.showsSigningSections
                 {
@@ -2409,7 +2392,7 @@ extension MyAppsViewController
             let headerView = collectionView.dequeueReusableSupplementaryView(ofKind: UICollectionView.elementKindSectionHeader, withReuseIdentifier: "EnterpriseAppsHeader", for: indexPath) as! InstalledAppsCollectionHeaderView
             
             UIView.performWithoutAnimation {
-                headerView.applyHorizontalMargins(from: self.view)
+                headerView.applyListMargins(from: self.view)
                 
                 headerView.textLabel.text = NSLocalizedString("Enterprise Signed", comment: "")
                 headerView.button.setTitle(nil, for: .normal)
@@ -2426,7 +2409,7 @@ extension MyAppsViewController
             let headerView = collectionView.dequeueReusableSupplementaryView(ofKind: UICollectionView.elementKindSectionHeader, withReuseIdentifier: "InactiveAppsHeader", for: indexPath) as! InstalledAppsCollectionHeaderView
             
             UIView.performWithoutAnimation {
-                headerView.applyHorizontalMargins(from: self.view)
+                headerView.applyListMargins(from: self.view)
                 
                 headerView.textLabel.text = NSLocalizedString("Inactive", comment: "")
                 headerView.button.setTitle(nil, for: .normal)
@@ -2441,8 +2424,7 @@ extension MyAppsViewController
         case .activeApps, .enterpriseApps, .inactiveApps:
             let footerView = collectionView.dequeueReusableSupplementaryView(ofKind: UICollectionView.elementKindSectionFooter, withReuseIdentifier: "InstalledAppsFooter", for: indexPath) as! InstalledAppsCollectionFooterView
             footerView.button.setTitle(NSLocalizedString("View App IDs", comment: ""), for: .normal)
-            footerView.applyHorizontalMargins(from: self.view)
-            footerView.applyCenterOffset(from: self.view)
+            footerView.applyListMargins(from: self.view)
             
             guard let team = self.activeTeam else { return footerView }
             switch team.type
@@ -2880,7 +2862,7 @@ extension MyAppsViewController: UICollectionViewDelegateFlowLayout
         case .updates:
             let item = self.dataSource.item(at: indexPath)
             
-            let cacheKey = "\(item.bundleIdentifier)@\(collectionView.availableItemWidth)-\(collectionView.layoutMargins.left)-\(collectionView.layoutMargins.right)"
+            let cacheKey = "\(item.bundleIdentifier)@\(collectionView.availableItemWidth)"
             if let previousHeight = self.cachedUpdateSizes[cacheKey]
             {
                 return previousHeight
@@ -2909,16 +2891,16 @@ extension MyAppsViewController: UICollectionViewDelegateFlowLayout
         let section = Section.allCases[section]
         switch section
         {
-        case .noUpdates: return self.signingBannerSize(width: collectionView.bounds.width)
+        case .noUpdates: return self.signingBannerSize(width: collectionView.availableItemWidth)
         case .updates:
             let height: CGFloat = (self.updatesDataSource.fetchedResultsController.fetchedObjects?.count ?? 0 > maximumCollapsedUpdatesCount) ? 26 : 0
-            return CGSize(width: collectionView.bounds.width, height: height)
+            return CGSize(width: collectionView.availableItemWidth, height: height)
             
-        case .activeApps: return CGSize(width: collectionView.bounds.width, height: 29)
+        case .activeApps: return CGSize(width: collectionView.availableItemWidth, height: 29)
         case .enterpriseApps where !self.showsSigningSections: return .zero
-        case .enterpriseApps: return CGSize(width: collectionView.bounds.width, height: 29)
+        case .enterpriseApps: return CGSize(width: collectionView.availableItemWidth, height: 29)
         case .inactiveApps where self.inactiveAppsDataSource.itemCount == 0: return .zero
-        case .inactiveApps: return CGSize(width: collectionView.bounds.width, height: 29)
+        case .inactiveApps: return CGSize(width: collectionView.availableItemWidth, height: 29)
         }
     }
     
@@ -2940,7 +2922,7 @@ extension MyAppsViewController: UICollectionViewDelegateFlowLayout
 
             // NOTE: double dequeue of cell has been discontinued
             // TODO: Using harcoded value until this is fixed
-            return CGSize(width: collectionView.bounds.width, height: 60.5)
+            return CGSize(width: collectionView.availableItemWidth, height: 60.5)
         }
         
         switch section
@@ -3401,7 +3383,7 @@ extension MyAppsViewController
     fileprivate func configureSigningBanner(_ banner: SigningModeBannerView)
     {
         let manager = EnterpriseSigningManager.shared
-        banner.applyHorizontalMargins(from: self.view)
+        banner.applyListMargins(from: self.view)
         banner.configure(preference: manager.preference,
                          identity: manager.usableIdentity,
                          hasPairingFile: PairingFileManager.shared.hasPairingFile())
@@ -3428,7 +3410,7 @@ extension MyAppsViewController
     fileprivate func signingBannerSize(width: CGFloat) -> CGSize
     {
         let manager = EnterpriseSigningManager.shared
-        signingBannerPrototype.applyHorizontalMargins(from: self.view)
+        signingBannerPrototype.applyListMargins(from: self.view)
         signingBannerPrototype.configure(preference: manager.preference,
                                          identity: manager.usableIdentity,
                                          hasPairingFile: PairingFileManager.shared.hasPairingFile())

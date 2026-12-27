@@ -89,16 +89,14 @@ class NewsViewController: UICollectionViewController
         
         self.collectionView.backgroundColor = .altBackground
 
-        // Ignore the safe area for horizontal layout so cards sit symmetrically
-        // from the physical screen edge; top/bottom insets are managed manually
-        // in viewWillLayoutSubviews().
+        // Apply safe insets once, in viewWillLayoutSubviews.
         self.collectionView.contentInsetAdjustmentBehavior = .never
 
         if let layout = self.collectionView.collectionViewLayout as? UICollectionViewFlowLayout
         {
             layout.sectionInsetReference = .fromContentInset
-            layout.sectionInset.left = 16
-            layout.sectionInset.right = 16
+            layout.sectionInset.left = 0
+            layout.sectionInset.right = 0
             layout.estimatedItemSize = .zero
         }
         
@@ -162,17 +160,10 @@ class NewsViewController: UICollectionViewController
     {
         super.viewWillLayoutSubviews()
 
-        // contentInsetAdjustmentBehavior is .never, so apply the vertical safe-area
-        // insets manually (keeping the original 20pt bottom padding). Horizontal
-        // insets are intentionally left at zero so content spans the full width.
-        let safeArea = self.collectionView.safeAreaInsets
-        let bottomInset = safeArea.bottom + 20
-        if self.collectionView.contentInset.top != safeArea.top || self.collectionView.contentInset.bottom != bottomInset
-        {
-            // Triggers collection view update in iOS 13, which crashes if we do it in viewDidLoad()
-            // since the database might not be loaded yet.
-            self.collectionView.contentInset.top = safeArea.top
-            self.collectionView.contentInset.bottom = bottomInset
+        var insets = self.collectionView.safeAreaInsets
+        insets.bottom += 20
+        if self.collectionView.contentInset != insets {
+            self.collectionView.contentInset = insets
         }
     }
     
@@ -184,10 +175,9 @@ class NewsViewController: UICollectionViewController
     override func viewDidLayoutSubviews()
     {
         super.viewDidLayoutSubviews()
-        self.applyPhoneTitleMargin()
         
         // Sidebar show/hide and rotation change the margins without recreating cells, so reapply them.
-        let margins = [self.view.layoutMargins.left, self.view.layoutMargins.right]
+        let margins = [self.collectionView.adjustedContentInset.left, self.collectionView.adjustedContentInset.right]
         if margins != self.appliedHorizontalMargins { debugLog("[Margins] News: view margins \(margins), width \(self.view.bounds.width), safe left \(self.view.safeAreaInsets.left)") }
         guard margins != self.appliedHorizontalMargins else
         {
@@ -263,7 +253,7 @@ private extension NewsViewController
     {
         guard !self.isReconcilingLayout else { return }
         
-        let (left, right) = UIView.contentMargins(from: self.view)
+        let (left, right) = UIView.listMargins(from: self.view)
         let expectedWidth = self.collectionView.availableItemWidth
         let staleMargins = self.collectionView.visibleCells.contains {
             abs($0.contentView.layoutMargins.left - left) > 0.5 || abs($0.contentView.layoutMargins.right - right) > 0.5
@@ -287,12 +277,12 @@ private extension NewsViewController
     {
         for cell in self.collectionView.visibleCells
         {
-            cell.contentView.applyHorizontalMargins(from: self.view)
+            cell.contentView.applyListMargins(from: self.view)
         }
         
         for footerView in self.collectionView.visibleSupplementaryViews(ofKind: UICollectionView.elementKindSectionFooter)
         {
-            footerView.applyHorizontalMargins(from: self.view)
+            footerView.applyListMargins(from: self.view)
         }
     }
     
@@ -320,7 +310,7 @@ private extension NewsViewController
             guard let self else { return }
             
             let cell = cell as! NewsCollectionViewCell
-            cell.contentView.applyHorizontalMargins(from: self.view)
+            cell.contentView.applyListMargins(from: self.view)
             
             cell.titleLabel.text = newsItem.title
             cell.captionLabel.text = newsItem.caption
@@ -553,7 +543,7 @@ extension NewsViewController
         let footerView = collectionView.dequeueReusableSupplementaryView(ofKind: UICollectionView.elementKindSectionFooter, withReuseIdentifier: "AppBanner", for: indexPath) as! AppBannerFooterView
         guard let storeApp = item.storeApp else { return footerView }
         
-        footerView.applyHorizontalMargins(from: self.view)
+        footerView.applyListMargins(from: self.view)
         
         footerView.bannerView.button.isIndicatingActivity = false
         footerView.bannerView.configure(for: storeApp)
@@ -580,7 +570,7 @@ extension NewsViewController: UICollectionViewDelegateFlowLayout
     func collectionView(_ collectionView: UICollectionView, layout collectionViewLayout: UICollectionViewLayout, sizeForItemAt indexPath: IndexPath) -> CGSize
     {        
         let item = self.dataSource.item(at: indexPath)
-        let globallyUniqueID = "\(item.globallyUniqueID ?? item.identifier)@\(collectionView.availableItemWidth)-\(collectionView.layoutMargins.left)-\(collectionView.layoutMargins.right)"
+        let globallyUniqueID = "\(item.globallyUniqueID ?? item.identifier)@\(collectionView.availableItemWidth)"
         
         if let previousSize = self.cachedCellSizes[globallyUniqueID]
         {

@@ -30,6 +30,32 @@ extension UIView
         #endif
     }
     
+    // My Apps and News size their rows within the collection view's safe width.
+    // Keep card padding inside the card, without another gutter on the row.
+    static func listMargins(from reference: UIView) -> (left: CGFloat, right: CGFloat) {
+        #if os(tvOS)
+        return contentMargins(from: reference)
+        #else
+        return (0, 0)
+        #endif
+    }
+
+    func applyListMargins(from reference: UIView) {
+        let margins = Self.listMargins(from: reference)
+        self.insetsLayoutMarginsFromSafeArea = false
+        self.preservesSuperviewLayoutMargins = false
+        self.layoutMargins.left = margins.left
+        self.layoutMargins.right = margins.right
+        if let cell = self as? UICollectionViewCell {
+            cell.contentView.insetsLayoutMarginsFromSafeArea = false
+            #if os(iOS)
+            cell.contentView.preservesSuperviewLayoutMargins = false
+            cell.contentView.layoutMargins.left = 0
+            cell.contentView.layoutMargins.right = 0
+            #endif
+        }
+    }
+
     func applyHorizontalMargins(from reference: UIView)
     {
         self.insetsLayoutMarginsFromSafeArea = false

@@ -88,6 +88,10 @@ class FeaturedViewController: UICollectionViewController
         self.collectionView.register(ButtonCollectionReusableView.self, forSupplementaryViewOfKind: ElementKind.button.rawValue, withReuseIdentifier: ElementKind.button.rawValue)
         
         self.collectionView.backgroundColor = .altBackground
+        // Margins come from the shared contentMargins system (same as My Apps/News):
+        // phone margins are capped and symmetric, so the landscape safe area must not
+        // be added on top of the directional margins again. Needs proper testing.
+        self.collectionView.insetsLayoutMarginsFromSafeArea = false
         self.collectionView.directionalLayoutMargins.leading = 20
         self.collectionView.directionalLayoutMargins.trailing = 20
         
@@ -135,7 +139,17 @@ class FeaturedViewController: UICollectionViewController
         
         // Same flow as News and My Apps: react to the margins changing, apply the layout instantly, then slide
         // every view from where it was. Needs proper testing.
-        let margins = [self.view.layoutMargins.left, self.view.layoutMargins.right]
+        // Track the shared content margins, not the raw view margins: in landscape the
+        // view margins include the safe area, which made the left module edge sit much
+        // further in than the right. Every section (orthogonal or not, headers included)
+        // resolves against these same margins via contentInsetsReference = .layoutMargins.
+        let (leftMargin, rightMargin) = UIView.contentMargins(from: self.view)
+        let margins = [leftMargin, rightMargin]
+        if self.collectionView.directionalLayoutMargins.leading != leftMargin || self.collectionView.directionalLayoutMargins.trailing != rightMargin
+        {
+            self.collectionView.directionalLayoutMargins.leading = leftMargin
+            self.collectionView.directionalLayoutMargins.trailing = rightMargin
+        }
         
         // The snapshot is taken when the safe area changes, which is the first layout pass of the sidebar resize.
         // Waiting for the margins instead ran the glide one pass late, after UIKit had already moved the cards.
@@ -144,7 +158,13 @@ class FeaturedViewController: UICollectionViewController
         
         let isInitialPass = self.appliedHorizontalMargins.isEmpty
         self.appliedHorizontalMargins = margins
-        guard !isInitialPass else { self.pendingPositionSnapshot = nil; return }
+        guard !isInitialPass else
+        {
+            self.pendingPositionSnapshot = nil
+            // First pass may have just replaced the placeholder 20pt margins (e.g. iPad sidebar).
+            self.collectionView.collectionViewLayout.invalidateLayout()
+            return
+        }
         
         let snapshot = self.pendingPositionSnapshot ?? ViewPositionSnapshot(roots: self.allLayoutRoots)
         self.pendingPositionSnapshot = nil
@@ -160,6 +180,19 @@ class FeaturedViewController: UICollectionViewController
     {
         super.viewLayoutMarginsDidChange()
         self.view.setNeedsLayout()
+    }
+    
+    override func viewWillTransition(to size: CGSize, with coordinator: UIViewControllerTransitionCoordinator)
+    {
+        super.viewWillTransition(to: size, with: coordinator)
+        
+        // Categories items use an absolute width derived from the container, so the
+        // compositional layout must be rebuilt after rotation instead of reusing
+        // sizes from the previous orientation.
+        coordinator.animate(alongsideTransition: nil) { [weak self] _ in
+            self?.collectionView.collectionViewLayout.invalidateLayout()
+            self?.view.setNeedsLayout()
+        }
     }
     
     override func viewDidAppear(_ animated: Bool) 
@@ -663,6 +696,18 @@ extension FeaturedViewController
             
             content.directionalLayoutMargins.leading = .zero
             content.directionalLayoutMargins.trailing = .zero
+            
+            // The header frame already sits inside the section margins; without this the
+            // list cell adds the collection view margins again and the title sits further
+            // in than the cards below it.
+            headerView.preservesSuperviewLayoutMargins = false
+            headerView.insetsLayoutMarginsFromSafeArea = false
+            headerView.layoutMargins.left = 0
+            headerView.layoutMargins.right = 0
+            headerView.contentView.preservesSuperviewLayoutMargins = false
+            headerView.contentView.insetsLayoutMarginsFromSafeArea = false
+            headerView.contentView.layoutMargins.left = 0
+            headerView.contentView.layoutMargins.right = 0
             
             headerView.contentConfiguration = content
             return headerView
