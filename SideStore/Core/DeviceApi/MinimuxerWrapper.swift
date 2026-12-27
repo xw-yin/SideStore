@@ -69,11 +69,8 @@ private func resolveDiscoveredRemotePairingPort() async -> UInt16? {
         ofType: AppConstants.Minimuxer.remotePairingDaemonServiceType,
         timeout: AppConstants.Bonjour.defaultDiscoveryTimeout,
         isPreferredCandidate: { res in
-            // EXPERIMENT: in Wi-Fi direct mode prefer the service instance
-            // seen on en0 (own LAN address); otherwise the loopback one.
-            if ConnectionConfig.shared.useLocalVPN && ConnectionConfig.shared.wifiDirectEnabled {
-                return res.interfaces.contains { $0.name == "en0" }
-            }
+            // Discover this device's daemon port, then probe it on our own LAN address.
+            // An en0 advertisement alone may belong to another phone on the same Wi-Fi.
             return res.interfaces.contains { $0.name == "lo0" || $0.name.hasPrefix("lo") }
         }
     ) {
@@ -269,7 +266,9 @@ enum MinimuxerStatus: Equatable {
 }
 
 public func ensureMinimuxerReady() async throws {
-    if CellularRefreshManager.shared.isEnabled && UserDefaults.standard.enableEMPforWireguard {
+    let cellularMode = CellularRefreshManager.shared.isCellularMode
+    let mode = await getDeviceConnectionMode()
+    if cellularMode && mode == .localVPN && UserDefaults.standard.enableEMPforWireguard {
         throw OperationError.invalidVPN(
             reason: NSLocalizedString("WireGuard VPN is not supported with Cellular Refresh because iOS pauses the WireGuard tunnel when cellular data is toggled off.", comment: "")
         )
@@ -279,7 +278,7 @@ public func ensureMinimuxerReady() async throws {
     // readiness itself after the toggle. In all other cases (WiFi active or
     // cellular refresh disabled), verify up front instead of failing
     // cryptically mid-pipeline.
-    if !CellularRefreshManager.shared.isCellularMode {
+    if !cellularMode {
         try await withRemotePairingRetry {
             if case .failure(let error) = await isMinimuxerReady() {
                 throw error.asOperationError

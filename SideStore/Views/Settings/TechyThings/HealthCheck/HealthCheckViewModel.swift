@@ -177,7 +177,7 @@ final class HealthCheckViewModel: ObservableObject {
         self.isIKEv2IPSecAvailable = network.isIKEv2IPSecAvailable
         self.availableInterfaces = network.activeInterfaces
         self.networkSatisfied = network.isWifiSatisfied
-        if self.connectionMode != .remoteServer {
+        if self.connectionMode == .localVPN {
             self.vpnSatisfied = network.isUTunAvailable
             if !self.isRPPairing {
                 self.ipsecSatisfied = network.isIKEv2IPSecAvailable
@@ -198,7 +198,7 @@ final class HealthCheckViewModel: ObservableObject {
         _ m: HealthCheckMetrics
     ) -> CoreRequirementStatuses {
         let netSat = m.wifi
-        let vpnSat = m.utun
+        let vpnSat = m.connectionMode == .localVPN ? m.utun : nil
         let isRp = m.protocolStr == "Remote Pairing"
         let ipsecSat = isRp ? nil : m.ipsec
 

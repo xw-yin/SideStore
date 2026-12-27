@@ -26,7 +26,9 @@ struct HealthCheckView: View {
                             Text("SideStore Ready")
                                 .font(.title2)
                                 .fontWeight(.bold)
-                            Text(LocalizedStringKey(viewModel.connectionMode != .remoteServer
+                            Text(LocalizedStringKey(viewModel.connectionMode == .wifiDirect
+                                 ? "设备配对和连接检查已通过。"
+                                 : viewModel.connectionMode == .localVPN
                                  ? "All requirements met. Local device pairing & VPN tunnel active."
                                  : "All requirements met. Local device pairing & Remote server connection active."
                             ))
@@ -61,7 +63,7 @@ struct HealthCheckView: View {
                     isSatisfied: viewModel.networkSatisfied
                 )
                 
-                if viewModel.connectionMode != .remoteServer {
+                if viewModel.connectionMode == .localVPN {
                     DependencyRow(
                         title: "VPN Tunnel (utun)",
                         subtitle: viewModel.vpnSatisfied == nil ? "Unknown" : (viewModel.isUTunAvailable ? "Connected" : "Disconnected"),

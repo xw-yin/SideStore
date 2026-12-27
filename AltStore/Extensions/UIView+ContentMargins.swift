@@ -30,7 +30,7 @@ extension UIView
         #endif
     }
     
-    // My Apps and News size their rows within the collection view's safe width.
+    // My Apps and News size their rows within the collection view's Browse margins.
     // Keep card padding inside the card, without another gutter on the row.
     static func listMargins(from reference: UIView) -> (left: CGFloat, right: CGFloat) {
         #if os(tvOS)
@@ -73,6 +73,26 @@ extension UIView
 
 extension UICollectionView
 {
+    func configureBrowseMargins() {
+        #if os(iOS)
+        insetsLayoutMarginsFromSafeArea = false
+        directionalLayoutMargins.leading = UIView.maxContentMargin
+        directionalLayoutMargins.trailing = UIView.maxContentMargin
+        #endif
+    }
+
+    func applyBrowseInsets(from reference: UIView, insets: UIEdgeInsets) {
+        var target = insets
+        #if os(iOS)
+        let margins = UIView.contentMargins(from: reference)
+        // My Apps lets UIKit add safe areas for pull-to-refresh. News manages its own.
+        let automatic = contentInsetAdjustmentBehavior == .always ? safeAreaInsets : .zero
+        target.left = margins.left - automatic.left
+        target.right = margins.right - automatic.right
+        #endif
+        if contentInset != target { contentInset = target }
+    }
+
     var availableItemWidth: CGFloat {
         max(self.bounds.width - self.adjustedContentInset.left - self.adjustedContentInset.right, 1)
     }

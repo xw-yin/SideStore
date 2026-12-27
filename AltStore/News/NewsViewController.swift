@@ -90,6 +90,7 @@ class NewsViewController: UICollectionViewController
         self.collectionView.backgroundColor = .altBackground
 
         // Apply safe insets once, in viewWillLayoutSubviews.
+        self.collectionView.configureBrowseMargins()
         self.collectionView.contentInsetAdjustmentBehavior = .never
 
         if let layout = self.collectionView.collectionViewLayout as? UICollectionViewFlowLayout
@@ -162,9 +163,7 @@ class NewsViewController: UICollectionViewController
 
         var insets = self.collectionView.safeAreaInsets
         insets.bottom += 20
-        if self.collectionView.contentInset != insets {
-            self.collectionView.contentInset = insets
-        }
+        self.collectionView.applyBrowseInsets(from: self.view, insets: insets)
     }
     
     override func scrollViewDidChangeAdjustedContentInset(_ scrollView: UIScrollView)
@@ -175,6 +174,7 @@ class NewsViewController: UICollectionViewController
     override func viewDidLayoutSubviews()
     {
         super.viewDidLayoutSubviews()
+        self.applyPhoneTitleMargin()
         
         // Sidebar show/hide and rotation change the margins without recreating cells, so reapply them.
         let margins = [self.collectionView.adjustedContentInset.left, self.collectionView.adjustedContentInset.right]

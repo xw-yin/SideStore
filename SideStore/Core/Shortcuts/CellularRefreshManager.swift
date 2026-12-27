@@ -204,6 +204,9 @@ public final class CellularRefreshManager: @unchecked Sendable {
         guard ready else {
             debugLog("[CellularRefreshManager] Tunnel did not stabilize after cellular toggle; restoring cellular data.")
             _ = await turnOnDataIfNeeded()
+            if await getDeviceConnectionMode() == .wifiDirect {
+                throw OperationError.notReachable(reason: "关闭蜂窝数据后设备服务仍不可达，请检查 Wi-Fi 和配对端口。")
+            }
             throw OperationError.invalidVPN(
                 reason: NSLocalizedString("Device connection did not recover after turning off cellular data. Please confirm LocalDevVPN is connected and try again.", comment: "")
             )

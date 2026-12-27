@@ -136,6 +136,7 @@ class MyAppsViewController: UICollectionViewController
         let refreshControl = UIRefreshControl()
         refreshControl.addTarget(self, action: #selector(MyAppsViewController.checkForUpdates(_:)), for: .primaryActionTriggered)
         self.collectionView.refreshControl = refreshControl
+        self.collectionView.configureBrowseMargins()
         self.collectionView.contentInsetAdjustmentBehavior = .always
         if let layout = self.collectionView.collectionViewLayout as? UICollectionViewFlowLayout {
             layout.sectionInsetReference = .fromContentInset
@@ -219,9 +220,16 @@ class MyAppsViewController: UICollectionViewController
         self.collectionView.collectionViewLayout.invalidateLayout()
     }
 
+    override func viewWillLayoutSubviews()
+    {
+        super.viewWillLayoutSubviews()
+        self.collectionView.applyBrowseInsets(from: self.view, insets: self.collectionView.contentInset)
+    }
+
     override func viewDidLayoutSubviews()
     {
         super.viewDidLayoutSubviews()
+        self.applyPhoneTitleMargin()
         
         // Sidebar show/hide and rotation change the margins without recreating cells, so reapply them.
         let margins = [self.collectionView.adjustedContentInset.left, self.collectionView.adjustedContentInset.right]
