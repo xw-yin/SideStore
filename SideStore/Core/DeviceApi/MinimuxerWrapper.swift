@@ -23,7 +23,10 @@ public func syncMinimuxerBackendFromUserDefaults() {
     if overridePort > 0 && overridePort <= 65535 {
         remotePairingPortCache = UInt16(overridePort)
     } else {
-        let lastDiscovered = UserDefaults.standard.lastDiscoveredRemotePairingPort
+        // Older builds could cache a port advertised by a different LAN device.
+        let lastDiscovered = ConnectionConfig.shared.useLocalVPN
+            ? UserDefaults.standard.integer(forKey: "localRemotePairingPort")
+            : UserDefaults.standard.lastDiscoveredRemotePairingPort
         if lastDiscovered > 0 && lastDiscovered <= 65535 {
             remotePairingPortCache = UInt16(lastDiscovered)
         } else {
@@ -65,17 +68,24 @@ private func resolveDiscoveredRemotePairingPort() async -> UInt16? {
     if overridePort > 0 && overridePort <= 65535 {
         return UInt16(overridePort)
     }
+    let local = ConnectionConfig.shared.useLocalVPN
     if let resolved = await BonjourDiscoveryManager.resolveFirstService(
         ofType: AppConstants.Minimuxer.remotePairingDaemonServiceType,
         timeout: AppConstants.Bonjour.defaultDiscoveryTimeout,
+        requirePreferredCandidate: local,
         isPreferredCandidate: { res in
             // Discover this device's daemon port, then probe it on our own LAN address.
             // An en0 advertisement alone may belong to another phone on the same Wi-Fi.
-            return res.interfaces.contains { $0.name == "lo0" || $0.name.hasPrefix("lo") }
+            return res.interfaces.contains { $0.name == "lo0" || $0.type == .loopback }
         }
     ) {
         debugLog("[SideStore] Discovered RemotePairing port via Bonjour: \(resolved.port)")
-        UserDefaults.standard.lastDiscoveredRemotePairingPort = Int(resolved.port)
+        guard local == ConnectionConfig.shared.useLocalVPN else { return nil }
+        if local {
+            UserDefaults.standard.set(Int(resolved.port), forKey: "localRemotePairingPort")
+        } else {
+            UserDefaults.standard.lastDiscoveredRemotePairingPort = Int(resolved.port)
+        }
         return resolved.port
     }
     return nil
@@ -191,7 +201,6 @@ func bindConnectionConfig() async {
                 case .rppairing:
                     if let discovered = await resolveDiscoveredRemotePairingPort() {
                         remotePairingPortCache = discovered
-                        minimuxer.set(MinimuxerParams(remotePairingPort: discovered))
                         return ServicePort(protocolType: .rppairing, port: discovered)
                     }
                     return failed

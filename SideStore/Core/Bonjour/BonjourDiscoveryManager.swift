@@ -731,10 +731,12 @@ final class BonjourDiscoveryManager: NSObject, ObservableObject, NetServiceDeleg
             lock.unlock()
         }
         
-        func setActiveConnection(_ connection: NWConnection) {
+        func setActiveConnection(_ connection: NWConnection) -> Bool {
             lock.lock()
-            self.activeConnection = connection
-            lock.unlock()
+            defer { lock.unlock() }
+            guard !isResumed, activeConnection == nil else { return false }
+            activeConnection = connection
+            return true
         }
         
         func resumeOnce(_ result: (host: String, port: UInt16)?) {
@@ -763,6 +765,7 @@ final class BonjourDiscoveryManager: NSObject, ObservableObject, NetServiceDeleg
         namePrefix: String = "",
         domain: String? = nil,
         timeout: TimeInterval = AppConstants.Bonjour.defaultDiscoveryTimeout,
+        requirePreferredCandidate: Bool = false,
         isPreferredCandidate: ((NWBrowser.Result) -> Bool)? = nil
     ) async -> (host: String, port: UInt16)? {
         let typeWithoutDot = rawType.hasSuffix(".") ? String(rawType.dropLast()) : rawType
@@ -798,6 +801,10 @@ final class BonjourDiscoveryManager: NSObject, ObservableObject, NetServiceDeleg
                     matched.first(where: predicate)
                 }
                 
+                if requirePreferredCandidate && preferred == nil {
+                    debugLog("[BonjourDiscovery] waiting for a local service advertisement")
+                    return
+                }
                 let exactMatch = matched.first(where: {
                     guard case .service(let name, _, _, _) = $0.endpoint else { return false }
                     return name.localizedCaseInsensitiveCompare(namePrefix) == .orderedSame
@@ -811,7 +818,7 @@ final class BonjourDiscoveryManager: NSObject, ObservableObject, NetServiceDeleg
                 
                 debugLog("[BonjourDiscovery] resolveFirstService: matched service '\(name)', initiating NWConnection")
                 let conn = NWConnection(to: selectedTarget.endpoint, using: parameters)
-                resolver.setActiveConnection(conn)
+                guard resolver.setActiveConnection(conn) else { return }
                 
                 conn.pathUpdateHandler = { path in
                     debugLog("[BonjourDiscovery] resolveFirstService: conn pathUpdate status=\(path.status), remote=\(String(describing: path.remoteEndpoint))")
