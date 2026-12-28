@@ -58,6 +58,10 @@ final class SourcesViewController: UICollectionViewController
         self.tabBarItem.title = NSLocalizedString("Sources", comment: "")
         navigationController?.navigationBar.layoutMargins.left = 20
         
+        #if os(iOS)
+        self.collectionView.configureBrowseMargins()
+        self.collectionView.contentInsetAdjustmentBehavior = .scrollableAxes
+        #endif
         let layout = self.makeLayout()
         self.collectionView.collectionViewLayout = layout
         
@@ -137,9 +141,9 @@ final class SourcesViewController: UICollectionViewController
     {
         super.viewDidLayoutSubviews()
         
-        // Cells copy the margins when configured, so they kept the sidebar's inset after it was hidden.
-        // Reapply when the margins change; this runs inside the sidebar's animation, so the rows slide with it.
-        let margins = [self.view.layoutMargins.left, self.view.layoutMargins.right]
+        self.applyPhoneTitleMargin()
+        let content = UIView.contentMargins(from: self.view)
+        let margins = [content.left, content.right]
         if margins != self.appliedHorizontalMargins
         {
             let isInitialPass = self.appliedHorizontalMargins.isEmpty
@@ -153,7 +157,7 @@ final class SourcesViewController: UICollectionViewController
                 UIView.performWithoutAnimation {
                     for cell in self.collectionView.visibleCells
                     {
-                        cell.applyHorizontalMargins(from: self.view)
+                        cell.applyListMargins(from: self.view)
                     }
                     
                     self.collectionView.collectionViewLayout.invalidateLayout()
@@ -242,11 +246,24 @@ private extension SourcesViewController
         #endif
         
         let layoutConfiguration = UICollectionViewCompositionalLayoutConfiguration()
+        #if os(iOS)
+        // The section owns the full Browse gutter, including the sidebar.
+        layoutConfiguration.contentInsetsReference = .none
+        #else
         layoutConfiguration.contentInsetsReference = .safeArea
+        #endif
 
-        let layout = UICollectionViewCompositionalLayout(sectionProvider: { _, layoutEnvironment in
+        let layout = UICollectionViewCompositionalLayout(sectionProvider: { [weak self] _, layoutEnvironment in
             let section = NSCollectionLayoutSection.list(using: configuration, layoutEnvironment: layoutEnvironment)
+            #if os(iOS)
+            guard let view = self?.viewIfLoaded else { return section }
+            let margins = UIView.contentMargins(from: view)
+            let rtl = view.effectiveUserInterfaceLayoutDirection == .rightToLeft
+            section.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: rtl ? margins.right : margins.left,
+                                                            bottom: 0, trailing: rtl ? margins.left : margins.right)
+            #else
             section.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16)
+            #endif
             return section
         }, configuration: layoutConfiguration)
         return layout
@@ -275,7 +292,7 @@ private extension SourcesViewController
             let cell = cell as! AppBannerCollectionViewCell
             cell.layoutMargins.top = 5
             cell.layoutMargins.bottom = 5
-            cell.applyHorizontalMargins(from: self.view)
+            cell.applyListMargins(from: self.view)
             
             cell.bannerView.configure(for: source)
             
