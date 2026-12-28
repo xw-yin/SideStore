@@ -63,7 +63,7 @@ struct ConnectionConfigView: View {
                                 networkConfigRow(label: "RemotePair Port", text: Binding<String?>(get: { String(remotePairingPortCache) }, set: { _ in }), editable: false)
                             }
                             if config.overrideTunnelPeerIp.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                                let hasDiscoveredPeer = config.tunnelPeerIp != nil && !config.tunnelPeerIp!.isEmpty
+                                let hasDiscoveredPeer = config.formattedTunnelPeer != nil
                                 networkConfigRow(
                                     label: "Reachable",
                                     text: Binding<String?>(get: { hasDiscoveredPeer ? config.tunnelPeerActive.rawValue : "N/A" }, set: { _ in }),
@@ -308,26 +308,31 @@ struct ConnectionConfigView: View {
             Text(label)
                 .foregroundColor(editable ? .primary : .gray)
             Spacer()
-            TextField(label, text: proxy)
-                .multilineTextAlignment(.trailing)
-                .foregroundColor(textColor ?? (editable ? .secondary : .gray))
-                .disabled(!editable)
-                .keyboardType(isPort ? .numberPad : .numbersAndPunctuation)
-                .onChange(of: proxy.wrappedValue) { newValue in
-                    guard editable else { return }
-                    if isPort {
-                        let digits = newValue.filter { "0123456789".contains($0) }
-                        if let val = UInt32(digits), val <= 65535 {
-                            proxy.wrappedValue = digits
-                        } else if digits.isEmpty {
-                            proxy.wrappedValue = ""
+            if editable {
+                TextField(label, text: proxy)
+                    .multilineTextAlignment(.trailing)
+                    .foregroundColor(textColor ?? .secondary)
+                    .keyboardType(isPort ? .numberPad : .numbersAndPunctuation)
+                    .onChange(of: proxy.wrappedValue) { newValue in
+                        if isPort {
+                            let digits = newValue.filter { "0123456789".contains($0) }
+                            if let val = UInt32(digits), val <= 65535 {
+                                proxy.wrappedValue = digits
+                            } else if digits.isEmpty {
+                                proxy.wrappedValue = ""
+                            } else {
+                                proxy.wrappedValue = String(digits.prefix(5).filter { "0123456789".contains($0) })
+                            }
                         } else {
-                            proxy.wrappedValue = String(digits.prefix(5).filter { "0123456789".contains($0) })
+                            proxy.wrappedValue = newValue.filter { "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ.:%_".contains($0) }
                         }
-                    } else {
-                        proxy.wrappedValue = newValue.filter { "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ.:%_".contains($0) }
                     }
-                }
+            } else {
+                Text(verbatim: proxy.wrappedValue)
+                    .multilineTextAlignment(.trailing)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .foregroundColor(textColor ?? .gray)
+            }
         }
     }
 }

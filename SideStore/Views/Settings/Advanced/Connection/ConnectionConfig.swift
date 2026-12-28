@@ -100,7 +100,10 @@ final class ConnectionConfig: ObservableObject {
     }
 
     var formattedTunnelPeer: String? {
-        guard let ip = tunnelPeerIp, !ip.isEmpty else { return nil }
+        guard let ip = tunnelPeerIp, !ip.isEmpty else {
+            // Show the local candidate only in the UI. Other consumers need the actual peer.
+            return useLocalVPN && wifiDirectEnabled && !tunnelPeerReachable ? formattedTunnelIface : nil
+        }
         if let mask = tunnelPeerSubnetMask, let cidr = Self.cidrPrefix(from: mask) {
             return "\(ip)/\(cidr)"
         }
