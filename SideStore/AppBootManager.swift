@@ -63,7 +63,13 @@ public final class AppBootManager: @unchecked Sendable {
         let fm = FileManager.default
         let manager = PairingFileManager.shared
         let pairingFileName = manager.pairingFileURL(for: manager.defaultProtocol()).lastPathComponent
-        let fileNames = [pairingFileName, AppConstants.Pairing.legacyPairingFileName]
+        let lockdownFileName = manager.pairingFileURL(for: .lockdown).lastPathComponent
+        let fileNames = PairingFileManager.wifiDirectLockdownPreferred
+            ? [lockdownFileName, pairingFileName, AppConstants.Pairing.legacyPairingFileName]
+            : [pairingFileName, AppConstants.Pairing.legacyPairingFileName]
+        if PairingFileManager.wifiDirectLockdownPreferred {
+            debugLog("[AppBootManager] wifiDirect: preferring classic lockdown pairing record; missing record falls back to rppairing")
+        }
         var directories = [fm.documentsDirectory]
         if let groupURL = fm.altstoreSharedDirectory {
             directories.append(groupURL)

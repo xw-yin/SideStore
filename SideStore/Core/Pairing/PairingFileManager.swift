@@ -111,8 +111,21 @@ final class PairingFileManager: NSObject {
         return nil
     }
 
+    nonisolated static var wifiDirectLockdownPreferred: Bool {
+        // Default ON, matching ConnectionConfig.wifiDirectEnabled.
+        guard UserDefaults.standard.object(forKey: "WifiDirectEnabledExperiment") != nil else { return true }
+        return UserDefaults.standard.bool(forKey: "WifiDirectEnabledExperiment")
+    }
+
     nonisolated func fetchPairingFile(preferred: PairingProtocol? = nil) -> String? {
         guard !UserDefaults.standard.isPairingReset else { return nil }
+        if preferred == nil, Self.wifiDirectLockdownPreferred {
+            if let contents = fetchPairingFile(for: .lockdown) {
+                debugLog("[PairingFileManager] wifiDirect: using classic lockdown pairing record for lockdownd direct")
+                return contents
+            }
+            debugLog("[PairingFileManager] wifiDirect: no classic lockdown pairing record found, falling back to rppairing (loopback)")
+        }
         if #available(iOS 17.0, *) {
             if let contents = fetchPairingFile(for: .rppairing) {
                 return contents

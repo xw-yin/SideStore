@@ -209,7 +209,8 @@ func bindConnectionConfig() async {
                 case .unknown:
                     return failed
             }
-        }
+        },
+        setDirectChannel: { value in Task { @MainActor in config.directChannel = value } }
     )
     await minimuxer.core.bindConnectionConfig(configBinding)
 }

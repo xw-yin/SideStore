@@ -116,6 +116,7 @@ struct HealthCheckView: View {
                 if viewModel.connectionMode != .remoteServer {
                     ConfigRow(label: "Tunnel Iface IP", value: viewModel.tunnelIfaceIp)
                     ConfigRow(label: "Tunnel Peer IP", value: viewModel.tunnelPeerIp)
+                    ConfigRow(label: "当前通道", value: ConnectionConfig.shared.directChannel)
                     ConfigRow(label: "Override Peer IP", value: viewModel.overrideTunnelPeerIp.isEmpty ? nil : viewModel.overrideTunnelPeerIp)
                     HStack {
                         Text("Override Status")

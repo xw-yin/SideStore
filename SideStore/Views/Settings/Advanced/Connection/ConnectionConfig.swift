@@ -27,6 +27,7 @@ final class ConnectionConfig: ObservableObject {
         didSet { Self.overrideIPStorage = overrideTunnelPeerIp }
     }
     @Published var overrideTunnelPeerReachable: Bool = false
+    @Published var directChannel: String?
 
     @Published var remoteServerIp: String = remoteServerIPStorage {
         didSet { Self.remoteServerIPStorage = remoteServerIp }
