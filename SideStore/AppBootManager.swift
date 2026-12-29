@@ -9,6 +9,7 @@
 import Foundation
 import UIKit
 import Minimuxer
+import MinimuxerCommon
 
 /// Resumes a continuation with whichever of several racing producers
 /// finishes first; later results are dropped.
