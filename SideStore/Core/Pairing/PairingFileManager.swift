@@ -30,38 +30,52 @@ final class PairingFileManager: NSObject {
         minimuxerPairingProtocol()
     }
 
+    // Stored value wins; the OS version only supplies the default.
+    // (Previously both were forced by OS version, which made the classic
+    // lockdown record unselectable on iOS 17+ even for lockdownd direct.)
     var persistedActiveProtocol: PairingProtocol? {
-        get {
-            if #available(iOS 17.0, *) {
-                return .rppairing
-            } else {
-                return .lockdown
-            }
-        }
-        set {
-            if #available(iOS 17.0, *) {
-                UserDefaults.standard.activePairingProtocol = .rppairing
-            } else {
-                UserDefaults.standard.activePairingProtocol = .lockdown
-            }
-        }
+        get { UserDefaults.standard.activePairingProtocol ?? defaultProtocol() }
+        set { UserDefaults.standard.activePairingProtocol = newValue }
     }
 
     var preferredProtocol: PairingProtocol? {
-        get {
-            if #available(iOS 17.0, *) {
-                return .rppairing
-            } else {
-                return .lockdown
+        get { UserDefaults.standard.preferredPairingProtocol ?? defaultProtocol() }
+        set { UserDefaults.standard.preferredPairingProtocol = newValue }
+    }
+
+    enum LockdownRecordStatus: Equatable {
+        case ok
+        case missing
+        case invalid
+    }
+
+    /// Classic lockdown record check for enabling wifiDirect: searches the
+    /// documents directory and the App Group shared container, and parses
+    /// strictly as lockdown so a composite file counts only if its lockdown
+    /// half is complete.
+    nonisolated func lockdownRecordStatus() -> LockdownRecordStatus {
+        let fm = FileManager.default
+        let fileName = pairingFileURL(for: .lockdown).lastPathComponent
+        var directories = [fm.documentsDirectory]
+        if let groupURL = fm.altstoreSharedDirectory {
+            directories.append(groupURL)
+            directories.append(groupURL.appendingPathComponent("Documents"))
+        }
+        var sawFile = false
+        for directory in directories {
+            let url = directory.appendingPathComponent(fileName)
+            guard let contents = try? String(contentsOf: url), !contents.isEmpty else { continue }
+            sawFile = true
+            if (try? PairingFileParser.parse(content: contents, preferred: .lockdown)) != nil {
+                return .ok
             }
         }
-        set {
-            if #available(iOS 17.0, *) {
-                UserDefaults.standard.preferredPairingProtocol = .rppairing
-            } else {
-                UserDefaults.standard.preferredPairingProtocol = .lockdown
-            }
+        // Legacy/composite file may carry the lockdown half.
+        if let contents = fetchPairingFile(for: .rppairing),
+           (try? PairingFileParser.parse(content: contents, preferred: .lockdown)) != nil {
+            return .ok
         }
+        return sawFile ? .invalid : .missing
     }
 
     nonisolated func defaultProtocol() -> PairingProtocol {

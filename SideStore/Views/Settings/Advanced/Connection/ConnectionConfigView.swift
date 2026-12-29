@@ -32,6 +32,7 @@ struct ConnectionConfigView: View {
     @State private var showConfirmDialog = false
     @State private var validationError: String?
     @State private var showValidationErrorAlert = false
+    @State private var lockdownRecordAlert: String?
 
     var body: some View {
         ZStack {
@@ -40,18 +41,34 @@ struct ConnectionConfigView: View {
                     Toggle("Use Local VPN", isOn: $draftUseLocalVPN)
                     if draftUseLocalVPN {
                         // EXPERIMENT (exp/wifi-direct): Chinese label per fork UI convention.
-                        Toggle("Wi-Fi 直连免回环（实验）", isOn: Binding(
+                        Toggle("免回环直连（实验）", isOn: Binding(
                             get: { config.wifiDirectEnabled },
                             set: { newValue in
                                 config.wifiDirectEnabled = newValue
                                 config.directChannel = nil
+                                if newValue {
+                                    // Enabling direct requires the classic
+                                    // lockdown pairing record; say so up
+                                    // front instead of silently falling
+                                    // back to the loopback tunnel.
+                                    switch PairingFileManager.shared.lockdownRecordStatus() {
+                                    case .ok:
+                                        debugLog("[SideStore] wifiDirect enabled: classic lockdown pairing record OK")
+                                    case .missing:
+                                        debugLog("[SideStore] wifiDirect enabled: classic lockdown pairing record MISSING")
+                                        lockdownRecordAlert = "未找到经典 lockdown 配对文件，免回环直连无法工作，将回退回环隧道。请到「设置 → 配对文件」导入 lockdown 配对记录（iLoader 导出的配对文件包含该记录），导入后重新开关此选项。"
+                                    case .invalid:
+                                        debugLog("[SideStore] wifiDirect enabled: classic lockdown pairing record INVALID")
+                                        lockdownRecordAlert = "经典 lockdown 配对文件已损坏或不完整，免回环直连无法工作，将回退回环隧道。请到「设置 → 配对文件」重新导入 lockdown 配对记录，导入后重新开关此选项。"
+                                    }
+                                }
                                 Task { await reloadPairingForWifiDirectToggle() }
                             }
                         ))
                     }
                 } footer: {
                     if draftUseLocalVPN {
-                        Text("实验功能：Wi-Fi 下优先直连本机局域网地址续签/JIT，不用开回环 VPN；直连失败或蜂窝下自动回退回环。关闭后恢复原回环行为。")
+                        Text("实验功能：优先用经典 lockdown 配对记录直连本机地址续签/安装，不用开回环 VPN。Wi-Fi 下走局域网地址；蜂窝下打开个人热点后走热点桥（bridge100）地址也可免回环。直连失败自动回退回环；JIT 仍需回环。关闭后恢复原回环行为。")
                     }
                 }
 
@@ -179,6 +196,14 @@ struct ConnectionConfigView: View {
                 SwiftUI.Button(NSLocalizedString("OK", comment: ""), role: .cancel) {}
             } message: {
                 Text(validationError ?? NSLocalizedString("Please check your configuration settings.", comment: ""))
+            }
+            .alert("缺少 lockdown 配对文件", isPresented: Binding(
+                get: { lockdownRecordAlert != nil },
+                set: { if !$0 { lockdownRecordAlert = nil } }
+            )) {
+                SwiftUI.Button(NSLocalizedString("OK", comment: ""), role: .cancel) {}
+            } message: {
+                Text(lockdownRecordAlert ?? "")
             }
             .alert(NSLocalizedString("Changes saved", comment: ""), isPresented: $showConfirmDialog) {
                 SwiftUI.Button(NSLocalizedString("OK", comment: ""), role: .cancel) {}

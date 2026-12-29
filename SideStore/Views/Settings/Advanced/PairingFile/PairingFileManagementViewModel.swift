@@ -41,8 +41,11 @@ public final class PairingFileManagementViewModel: ObservableObject {
     @Published public var isActivating: Bool = false
 
     public var supportedProtocols: [PairingProtocol] {
+        // Lockdown stays visible/manageable on iOS 17+: the classic record
+        // is what wifiDirect lockdownd direct (no loopback) uses, so hiding
+        // it left no way to import or check it on modern iOS.
         if #available(iOS 17.0, *) {
-            return [.rppairing]
+            return [.rppairing, .lockdown]
         } else {
             return [.lockdown]
         }

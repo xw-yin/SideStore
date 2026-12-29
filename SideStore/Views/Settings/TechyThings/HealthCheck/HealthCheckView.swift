@@ -109,7 +109,7 @@ struct HealthCheckView: View {
                 HStack {
                     Text("Connection Mode")
                     Spacer()
-                    Text(LocalizedStringKey(viewModel.connectionMode == .wifiDirect ? "Wi-Fi 直连（实验）" : (viewModel.connectionMode == .localVPN ? "Local VPN" : "Remote Server")))
+                    Text(LocalizedStringKey(viewModel.connectionMode == .wifiDirect ? "免回环直连（实验）" : (viewModel.connectionMode == .localVPN ? "Local VPN" : "Remote Server")))
                         .foregroundColor(.secondary)
                 }
                 
