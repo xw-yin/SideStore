@@ -214,6 +214,45 @@ func bindConnectionConfig() async {
     )
     await minimuxer.core.bindConnectionConfig(configBinding)
 }
+/// wifiDirect toggle changed: the loaded pairing record must follow the
+/// toggle (on -> classic lockdown preferred, off -> rppairing) without an
+/// app restart. Rebinding the config alone only changes the mode; the
+/// gateway keeps the previously loaded record, which breaks refresh/JIT
+/// after toggling off.
+func reloadPairingForWifiDirectToggle() async {
+    await bindConnectionConfig()
+    let config = ConnectionConfig.shared
+    let pairingFile: String?
+    if config.wifiDirectEnabled {
+        pairingFile = PairingFileManager.shared.fetchPairingFile()
+            ?? AppBootManager.shared.getSavedPairingFile()
+    } else if let contents = PairingFileManager.shared.fetchPairingFile(for: .rppairing),
+              (try? PairingFileManager.shared.parse(content: contents, preferred: .rppairing)) != nil {
+        pairingFile = contents
+    } else {
+        pairingFile = AppBootManager.shared.getSavedPairingFile()
+    }
+    guard let pairingFile else {
+        debugLog("[SideStore] wifiDirect toggle (\(config.wifiDirectEnabled)): no pairing record to reload")
+        return
+    }
+    debugLog("[SideStore] wifiDirect toggle (\(config.wifiDirectEnabled)): reloading pairing record")
+    do {
+        try await reinitializePairingData(pairingFile)
+    } catch {
+        // Not started yet (or restart failed midway): fall back to a
+        // fresh startup with the same record.
+        debugLog("[SideStore] wifiDirect toggle: reinitialize failed (\(error)), starting fresh")
+        AppBootManager.shared.invalidateStalledStartup()
+        do {
+            try await AppBootManager.shared.startMinimuxer(pairingFile: pairingFile)
+        } catch {
+            debugLog("[SideStore] wifiDirect toggle: fresh start failed (\(error))")
+        }
+    }
+    await minimuxer.network.refreshEndpoint()
+}
+
 func getDeviceConnectionMode() async -> DeviceConnectionMode {
     return await minimuxer.core.getConnectionMode()
 }

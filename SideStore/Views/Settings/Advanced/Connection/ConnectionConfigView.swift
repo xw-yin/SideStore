@@ -44,7 +44,8 @@ struct ConnectionConfigView: View {
                             get: { config.wifiDirectEnabled },
                             set: { newValue in
                                 config.wifiDirectEnabled = newValue
-                                Task { await bindConnectionConfig() }
+                                config.directChannel = nil
+                                Task { await reloadPairingForWifiDirectToggle() }
                             }
                         ))
                     }

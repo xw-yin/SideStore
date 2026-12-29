@@ -121,10 +121,16 @@ final class PairingFileManager: NSObject {
         guard !UserDefaults.standard.isPairingReset else { return nil }
         if preferred == nil, Self.wifiDirectLockdownPreferred {
             if let contents = fetchPairingFile(for: .lockdown) {
-                debugLog("[PairingFileManager] wifiDirect: using classic lockdown pairing record for lockdownd direct")
-                return contents
+                // A corrupt/incomplete lockdown record must not shadow a
+                // usable rppairing record.
+                if (try? PairingFileParser.parse(content: contents, preferred: .lockdown)) != nil {
+                    debugLog("[PairingFileManager] wifiDirect: using classic lockdown pairing record for lockdownd direct")
+                    return contents
+                }
+                debugLog("[PairingFileManager] wifiDirect: classic lockdown pairing record is invalid, falling back to rppairing (loopback)")
+            } else {
+                debugLog("[PairingFileManager] wifiDirect: no classic lockdown pairing record found, falling back to rppairing (loopback)")
             }
-            debugLog("[PairingFileManager] wifiDirect: no classic lockdown pairing record found, falling back to rppairing (loopback)")
         }
         if #available(iOS 17.0, *) {
             if let contents = fetchPairingFile(for: .rppairing) {

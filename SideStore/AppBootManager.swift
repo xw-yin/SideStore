@@ -81,9 +81,17 @@ public final class AppBootManager: @unchecked Sendable {
         for directory in directories {
             for name in fileNames {
                 let fileURL = directory.appendingPathComponent(name)
-                if let contents = try? String(contentsOf: fileURL),
-                   (try? manager.parse(content: contents)) != nil {
+                guard let contents = try? String(contentsOf: fileURL) else { continue }
+                // The lockdown record must be validated as lockdown: the
+                // default parse prefers rppairing on iOS 17+ and would
+                // reject a lockdown-only record (or pick rppairing out of
+                // a composite), defeating wifiDirect lockdownd direct.
+                let preferred: PairingProtocol? = name == lockdownFileName ? .lockdown : nil
+                if (try? manager.parse(content: contents, preferred: preferred)) != nil {
                     return contents
+                }
+                if name == lockdownFileName {
+                    debugLog("[AppBootManager] wifiDirect: lockdown pairing record at \(name) is invalid, skipping")
                 }
             }
         }
@@ -92,13 +100,17 @@ public final class AppBootManager: @unchecked Sendable {
                fm.fileExists(atPath: url.path),
                let data = fm.contents(atPath: url.path),
                let contents = String(data: data, encoding: .utf8),
-               (try? manager.parse(content: contents)) != nil {
+               (try? manager.parse(content: contents)) != nil
+                || (PairingFileManager.wifiDirectLockdownPreferred
+                    && (try? manager.parse(content: contents, preferred: .lockdown)) != nil) {
                 return contents
             }
             if let plistString = bundle.object(forInfoDictionaryKey: "ALTPairingFile") as? String,
                !plistString.isEmpty,
                !plistString.contains("insert pairing file here"),
-               (try? manager.parse(content: plistString)) != nil {
+               (try? manager.parse(content: plistString)) != nil
+                || (PairingFileManager.wifiDirectLockdownPreferred
+                    && (try? manager.parse(content: plistString, preferred: .lockdown)) != nil) {
                 return plistString
             }
         }
