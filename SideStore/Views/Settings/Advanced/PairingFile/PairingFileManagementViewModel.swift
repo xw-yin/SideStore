@@ -84,6 +84,12 @@ public final class PairingFileManagementViewModel: ObservableObject {
         showFileImporter = true
     }
 
+    private func reloadMinimuxerIfWifiDirect() {
+        if ConnectionConfig.shared.useLocalVPN && ConnectionConfig.shared.wifiDirectEnabled {
+            Task { await reloadPairingForWifiDirectToggle() }
+        }
+    }
+
     public func handleImportResult(_ result: Result<URL, Error>) {
         switch result {
         case .success(let url):
@@ -92,6 +98,7 @@ public final class PairingFileManagementViewModel: ObservableObject {
                     try PairingFileManager.shared.importPairingFile(from: url, preferred: targetImportMode)
                     targetImportMode = nil
                     refresh()
+                    reloadMinimuxerIfWifiDirect()
                 } catch {
                     activeAlert = .importError(String(format: NSLocalizedString("Failed to import pairing file: %@", comment: ""), error.localizedDescription))
                 }
@@ -116,6 +123,7 @@ public final class PairingFileManagementViewModel: ObservableObject {
                 try PairingFileManager.shared.importPairingFile(from: url, preferred: parsed.mode)
                 targetImportMode = nil
                 refresh()
+                reloadMinimuxerIfWifiDirect()
             } catch {
                 activeAlert = .importError(String(format: NSLocalizedString("Failed to import pairing file: %@", comment: ""), error.localizedDescription))
             }
@@ -130,6 +138,7 @@ public final class PairingFileManagementViewModel: ObservableObject {
             try PairingFileManager.shared.importPairingFile(from: url, preferred: newProtocol)
             targetImportMode = nil
             refresh()
+            reloadMinimuxerIfWifiDirect()
         } catch {
             activeAlert = .importError(String(format: NSLocalizedString("Failed to import pairing file: %@", comment: ""), error.localizedDescription))
         }
@@ -140,6 +149,7 @@ public final class PairingFileManagementViewModel: ObservableObject {
             try PairingFileManager.shared.importPairingFile(from: url, preferred: mode)
             targetImportMode = nil
             refresh()
+            reloadMinimuxerIfWifiDirect()
         } catch {
             activeAlert = .importError(String(format: NSLocalizedString("Failed to import pairing file: %@", comment: ""), error.localizedDescription))
         }
@@ -175,6 +185,7 @@ public final class PairingFileManagementViewModel: ObservableObject {
             try PairingFileManager.shared.importComposite(content: content, modes: modes)
             targetImportMode = nil
             refresh()
+            reloadMinimuxerIfWifiDirect()
         } catch {
             activeAlert = .importError(String(format: NSLocalizedString("Failed to import pairing file: %@", comment: ""), error.localizedDescription))
         }

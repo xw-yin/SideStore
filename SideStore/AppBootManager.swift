@@ -79,8 +79,8 @@ public final class AppBootManager: @unchecked Sendable {
 
         // Resolve only the protocol supported by this OS, including legacy and
         // LiveContainer shared-container files. Real-device pairing needs proper testing.
-        for directory in directories {
-            for name in fileNames {
+        for name in fileNames {
+            for directory in directories {
                 let fileURL = directory.appendingPathComponent(name)
                 guard let contents = try? String(contentsOf: fileURL) else { continue }
                 // The lockdown record must be validated as lockdown: the

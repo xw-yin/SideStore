@@ -347,6 +347,21 @@ public func ensureMinimuxerReady() async throws {
     if !cellularMode {
         try await withRemotePairingRetry {
             if case .failure(let error) = await isMinimuxerReady() {
+                if mode == .wifiDirect,
+                   minimuxer.core.pairingFileType == .lockdown,
+                   minimuxer.network.isUTunAvailable,
+                   let rpOnly = PairingFileManager.shared.fetchRPPairingOnlyFile() {
+                    debugLog("[SideStore] wifiDirect: lockdownd direct readiness failed (\(error)), falling back to rppairing over loopback tunnel")
+                    try? await reinitializePairingData(rpOnly)
+                    switch await isMinimuxerReady() {
+                    case .success(true):
+                        return
+                    case .success(false):
+                        debugLog("[SideStore] wifiDirect: rppairing fallback readiness check returned unverified")
+                    case .failure(let fallbackError):
+                        debugLog("[SideStore] wifiDirect: rppairing fallback readiness failed (\(fallbackError))")
+                    }
+                }
                 throw error.asOperationError
             }
         }

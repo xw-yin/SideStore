@@ -49,33 +49,87 @@ final class PairingFileManager: NSObject {
         case invalid
     }
 
-    /// Classic lockdown record check for enabling wifiDirect: searches the
-    /// documents directory and the App Group shared container, and parses
-    /// strictly as lockdown so a composite file counts only if its lockdown
-    /// half is complete.
-    nonisolated func lockdownRecordStatus() -> LockdownRecordStatus {
+    // Must stay in sync with minimuxer's PairingFile.swift required keys.
+    private static let lockdownKeys: Set<String> = [
+        "WiFiMACAddress", "SystemBUID", "RootPrivateKey", "HostPrivateKey",
+        "HostID", "RootCertificate", "UDID", "EscrowBag",
+        "HostCertificate", "DeviceCertificate"
+    ]
+
+    private nonisolated func pairingSearchDirectories() -> [URL] {
         let fm = FileManager.default
-        let fileName = pairingFileURL(for: .lockdown).lastPathComponent
         var directories = [fm.documentsDirectory]
         if let groupURL = fm.altstoreSharedDirectory {
             directories.append(groupURL)
             directories.append(groupURL.appendingPathComponent("Documents"))
         }
+        return directories
+    }
+
+    private nonisolated func classicLockdownRecordSearch() -> (contents: String?, sawFile: Bool) {
+        let directories = pairingSearchDirectories()
+        let lockdownFileName = pairingFileURL(for: .lockdown).lastPathComponent
         var sawFile = false
         for directory in directories {
-            let url = directory.appendingPathComponent(fileName)
+            let url = directory.appendingPathComponent(lockdownFileName)
             guard let contents = try? String(contentsOf: url), !contents.isEmpty else { continue }
             sawFile = true
             if (try? PairingFileParser.parse(content: contents, preferred: .lockdown)) != nil {
-                return .ok
+                return (contents, true)
             }
         }
         // Legacy/composite file may carry the lockdown half.
-        if let contents = fetchPairingFile(for: .rppairing),
-           (try? PairingFileParser.parse(content: contents, preferred: .lockdown)) != nil {
+        let remoteFileName = pairingFileURL(for: .rppairing).lastPathComponent
+        for directory in directories {
+            let url = directory.appendingPathComponent(remoteFileName)
+            guard let contents = try? String(contentsOf: url), !contents.isEmpty else { continue }
+            if (try? PairingFileParser.parse(content: contents, preferred: .lockdown)) != nil {
+                return (contents, true)
+            }
+        }
+        return (nil, sawFile)
+    }
+
+    /// Classic lockdown record check for enabling wifiDirect: searches the
+    /// documents directory and the App Group shared container, and parses
+    /// strictly as lockdown so a composite file counts only if its lockdown
+    /// half is complete.
+    nonisolated func lockdownRecordStatus() -> LockdownRecordStatus {
+        let (contents, sawFile) = classicLockdownRecordSearch()
+        if contents != nil {
             return .ok
         }
         return sawFile ? .invalid : .missing
+    }
+
+    nonisolated func fetchClassicLockdownPairingFile() -> String? {
+        guard !UserDefaults.standard.isPairingReset else { return nil }
+        return classicLockdownRecordSearch().contents
+    }
+
+    nonisolated func fetchRPPairingOnlyFile() -> String? {
+        guard !UserDefaults.standard.isPairingReset else { return nil }
+        let remoteFileName = pairingFileURL(for: .rppairing).lastPathComponent
+        for directory in pairingSearchDirectories() {
+            let url = directory.appendingPathComponent(remoteFileName)
+            guard let contents = try? String(contentsOf: url), !contents.isEmpty else { continue }
+            if let data = contents.data(using: .utf8),
+               let plist = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil) as? [String: Any],
+               plist.keys.contains(where: { Self.lockdownKeys.contains($0) }) {
+                let subset = plist.filter { !Self.lockdownKeys.contains($0.key) }
+                guard !subset.isEmpty,
+                      let subsetData = try? PropertyListSerialization.data(fromPropertyList: subset, format: .xml, options: 0),
+                      let subsetContent = String(data: subsetData, encoding: .utf8),
+                      (try? PairingFileParser.parse(content: subsetContent, preferred: .rppairing)) != nil else {
+                    continue
+                }
+                return subsetContent
+            }
+            if (try? PairingFileParser.parse(content: contents, preferred: .rppairing)) != nil {
+                return contents
+            }
+        }
+        return nil
     }
 
     nonisolated func defaultProtocol() -> PairingProtocol {
@@ -134,13 +188,14 @@ final class PairingFileManager: NSObject {
     nonisolated func fetchPairingFile(preferred: PairingProtocol? = nil) -> String? {
         guard !UserDefaults.standard.isPairingReset else { return nil }
         if preferred == nil, Self.wifiDirectLockdownPreferred {
-            if let contents = fetchPairingFile(for: .lockdown) {
+            let (contents, sawFile) = classicLockdownRecordSearch()
+            if let contents {
+                debugLog("[PairingFileManager] wifiDirect: using classic lockdown pairing record for lockdownd direct")
+                return contents
+            }
+            if sawFile {
                 // A corrupt/incomplete lockdown record must not shadow a
                 // usable rppairing record.
-                if (try? PairingFileParser.parse(content: contents, preferred: .lockdown)) != nil {
-                    debugLog("[PairingFileManager] wifiDirect: using classic lockdown pairing record for lockdownd direct")
-                    return contents
-                }
                 debugLog("[PairingFileManager] wifiDirect: classic lockdown pairing record is invalid, falling back to rppairing (loopback)")
             } else {
                 debugLog("[PairingFileManager] wifiDirect: no classic lockdown pairing record found, falling back to rppairing (loopback)")
@@ -288,19 +343,13 @@ final class PairingFileManager: NSObject {
         else {
             throw PairingError.invalidPlist(NSLocalizedString("The file could not be parsed as a property list (plist).", comment: ""))
         }
-        // Must stay in sync with minimuxer's PairingFile.swift required keys.
-        let lockdownKeys: Set<String> = [
-            "WiFiMACAddress", "SystemBUID", "RootPrivateKey", "HostPrivateKey",
-            "HostID", "RootCertificate", "UDID", "EscrowBag",
-            "HostCertificate", "DeviceCertificate"
-        ]
         let remotePairingKeys: Set<String> = ["private_key", "public_key", "identifier"]
 
         for mode in modes {
             let excluded: Set<String>
             switch mode {
             case .lockdown: excluded = remotePairingKeys
-            case .rppairing: excluded = lockdownKeys
+            case .rppairing: excluded = Self.lockdownKeys
             case .unknown: continue
             }
             let subset = plist.filter { !excluded.contains($0.key) }
