@@ -219,7 +219,24 @@ func bindConnectionConfig() async {
 /// app restart. Rebinding the config alone only changes the mode; the
 /// gateway keeps the previously loaded record, which breaks refresh/JIT
 /// after toggling off.
+/// Serializes toggle reloads: rapid on/off taps must not run concurrent
+/// reinitialize (stop+start) against the same minimuxer.
+private actor WifiDirectToggleSerializer {
+    private var tail: Task<Void, Never>?
+    func run(_ work: @escaping @Sendable () async -> Void) async {
+        let previous = tail
+        let task = Task { await previous?.value; await work() }
+        tail = task
+        await task.value
+    }
+}
+private let wifiDirectToggleSerializer = WifiDirectToggleSerializer()
+
 func reloadPairingForWifiDirectToggle() async {
+    await wifiDirectToggleSerializer.run { await reloadPairingForWifiDirectToggleSerialized() }
+}
+
+private func reloadPairingForWifiDirectToggleSerialized() async {
     await bindConnectionConfig()
     let config = ConnectionConfig.shared
     let pairingFile: String?
