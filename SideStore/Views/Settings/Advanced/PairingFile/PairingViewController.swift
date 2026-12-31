@@ -138,7 +138,20 @@ final class PairingViewController: NSObject {
     private func finalizeImport(from url: URL) {
         do {
             debugLog("[PairingFile] User picked pairing file from: \(url.path)")
-            try PairingFileManager.shared.importPairingFile(from: url)
+            let content = try PairingFileManager.shared.readPairingContent(from: url)
+            let modes = PairingFileManager.shared.compositeModes(in: content)
+            if modes.count > 1 {
+                try PairingFileManager.shared.importComposite(content: content, modes: modes)
+                if #available(iOS 17.4, *), modes.contains(.rppairing) {
+                    PairingFileManager.shared.persistedActiveProtocol = .rppairing
+                } else if let first = modes.first {
+                    PairingFileManager.shared.persistedActiveProtocol = first
+                }
+            } else if let single = modes.first {
+                try PairingFileManager.shared.importPairingFile(from: url, preferred: single)
+            } else {
+                try PairingFileManager.shared.importPairingFile(from: url)
+            }
             self.completion?(url)
         } catch {
             debugLog("[PairingFile] Error importing pairing file: \(error)")
@@ -159,7 +172,21 @@ extension PairingViewController: UIDocumentPickerDelegate {
 
         let presentingVC = controller.presentingViewController
 
-        guard let (content, parsed) = try? PairingFileManager.shared.inspectPairingFile(from: url) else {
+        guard let content = try? PairingFileManager.shared.readPairingContent(from: url) else {
+            finalizeImport(from: url)
+            controller.dismiss(animated: true, completion: nil)
+            return
+        }
+
+        let modes = PairingFileManager.shared.compositeModes(in: content)
+        if !modes.isEmpty {
+            controller.dismiss(animated: true) { [weak self] in
+                self?.finalizeImport(from: url)
+            }
+            return
+        }
+
+        guard let (_, parsed) = try? PairingFileManager.shared.inspectPairingFile(from: url) else {
             finalizeImport(from: url)
             controller.dismiss(animated: true, completion: nil)
             return

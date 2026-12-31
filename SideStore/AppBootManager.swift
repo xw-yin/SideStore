@@ -60,6 +60,7 @@ public final class AppBootManager: @unchecked Sendable {
     
     // @livecontainer: App Group pairing file scan
     public nonisolated func getSavedPairingFile() -> String? {
+        _ = PairingFileManager.shared.migratePairingFilesIfNeeded()
         guard !UserDefaults.standard.isPairingReset else { return nil }
         let fm = FileManager.default
         let manager = PairingFileManager.shared
@@ -223,6 +224,12 @@ public final class AppBootManager: @unchecked Sendable {
         #if targetEnvironment(simulator)
         return
         #else
+        if PairingFileManager.shared.migratePairingFilesIfNeeded() {
+            debugLog("[AppBootManager] Detected newly placed pairing file on foreground; reloading minimuxer...")
+            invalidateStalledStartup()
+            await reloadPairingForWifiDirectToggle()
+            return
+        }
         let now = Date()
         let shouldRun = lock.withLock { () -> Bool in
             if isReconnectingOnForeground { return false }
@@ -257,6 +264,11 @@ public final class AppBootManager: @unchecked Sendable {
         return true
         #else
         invalidateStalledStartup()
+        if PairingFileManager.shared.migratePairingFilesIfNeeded() {
+            debugLog("[AppBootManager] recoverConnection: newly placed pairing file migrated; reloading minimuxer...")
+            await reloadPairingForWifiDirectToggle()
+            return true
+        }
         do {
             debugLog("[AppBootManager] recoverConnection: restarting minimuxer...")
             try await minimuxerRestart()
@@ -284,8 +296,16 @@ public final class AppBootManager: @unchecked Sendable {
         #if targetEnvironment(simulator)
         return
         #else
-        let status = await minimuxerStatusWithTimeout()
-        if status == .ready {
+        let migrated = PairingFileManager.shared.migratePairingFilesIfNeeded()
+        if !migrated {
+            let status = await minimuxerStatusWithTimeout()
+            if status == .ready {
+                return
+            }
+        } else if minimuxer.core.isPairingFileLoaded {
+            debugLog("[AppBootManager] ensureMinimuxerStarted: newly placed pairing file migrated; reloading minimuxer...")
+            invalidateStalledStartup()
+            await reloadPairingForWifiDirectToggle()
             return
         }
 

@@ -237,17 +237,16 @@ func reloadPairingForWifiDirectToggle() async {
 }
 
 private func reloadPairingForWifiDirectToggleSerialized() async {
+    _ = PairingFileManager.shared.migratePairingFilesIfNeeded()
     await bindConnectionConfig()
     let config = ConnectionConfig.shared
     let pairingFile: String?
     if config.wifiDirectEnabled {
         pairingFile = PairingFileManager.shared.fetchPairingFile()
             ?? AppBootManager.shared.getSavedPairingFile()
-    } else if let contents = PairingFileManager.shared.fetchPairingFile(for: .rppairing),
-              (try? PairingFileManager.shared.parse(content: contents, preferred: .rppairing)) != nil {
-        pairingFile = contents
     } else {
-        pairingFile = AppBootManager.shared.getSavedPairingFile()
+        pairingFile = PairingFileManager.shared.fetchRPPairingOnlyFile()
+            ?? AppBootManager.shared.getSavedPairingFile()
     }
     guard let pairingFile else {
         debugLog("[SideStore] wifiDirect toggle (\(config.wifiDirectEnabled)): no pairing record to reload")
@@ -345,6 +344,9 @@ public func ensureMinimuxerReady() async throws {
     // cellular refresh disabled), verify up front instead of failing
     // cryptically mid-pipeline.
     if !cellularMode {
+        if PairingFileManager.shared.migratePairingFilesIfNeeded() {
+            await reloadPairingForWifiDirectToggle()
+        }
         try await withRemotePairingRetry {
             if case .failure(let error) = await isMinimuxerReady() {
                 if mode == .wifiDirect,
@@ -352,14 +354,23 @@ public func ensureMinimuxerReady() async throws {
                    minimuxer.network.isUTunAvailable,
                    let rpOnly = PairingFileManager.shared.fetchRPPairingOnlyFile() {
                     debugLog("[SideStore] wifiDirect: lockdownd direct readiness failed (\(error)), falling back to rppairing over loopback tunnel")
-                    try? await reinitializePairingData(rpOnly)
-                    switch await isMinimuxerReady() {
-                    case .success(true):
-                        return
-                    case .success(false):
-                        debugLog("[SideStore] wifiDirect: rppairing fallback readiness check returned unverified")
-                    case .failure(let fallbackError):
-                        debugLog("[SideStore] wifiDirect: rppairing fallback readiness failed (\(fallbackError))")
+                    var reloaded = false
+                    do {
+                        try await reinitializePairingData(rpOnly)
+                        reloaded = true
+                    } catch {
+                        debugLog("[SideStore] wifiDirect: rppairing fallback reload failed (\(error))")
+                    }
+                    if reloaded {
+                        switch await isMinimuxerReady() {
+                        case .success(true):
+                            return
+                        case .success(false):
+                            debugLog("[SideStore] wifiDirect: rppairing fallback readiness check returned unverified")
+                        case .failure(let fallbackError):
+                            debugLog("[SideStore] wifiDirect: rppairing fallback readiness failed (\(fallbackError))")
+                            throw fallbackError.asOperationError
+                        }
                     }
                 }
                 throw error.asOperationError

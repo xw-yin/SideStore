@@ -49,6 +49,8 @@ final class PairingFileManager: NSObject {
         case invalid
     }
 
+    private static let migrationLock = NSLock()
+
     // Must stay in sync with minimuxer's PairingFile.swift required keys.
     private static let lockdownKeys: Set<String> = [
         "WiFiMACAddress", "SystemBUID", "RootPrivateKey", "HostPrivateKey",
@@ -64,6 +66,48 @@ final class PairingFileManager: NSObject {
             directories.append(groupURL.appendingPathComponent("Documents"))
         }
         return directories
+    }
+
+    private nonisolated func mirrorToSharedContainer(contents: String, fileName: String) {
+        let fm = FileManager.default
+        guard let sharedDirectory = fm.altstoreSharedDirectory else { return }
+        let sharedPath = sharedDirectory.appendingPathComponent(fileName)
+        do {
+            try contents.write(to: sharedPath, atomically: true, encoding: .utf8)
+            debugLog("[PairingFile] Successfully copied pairing file to shared container: \(sharedPath.path)")
+        } catch {
+            debugLog("[PairingFile] Unable to copy pairing file to shared container: \(error)")
+        }
+        let sharedDocsFile = sharedDirectory.appendingPathComponent("Documents").appendingPathComponent(fileName)
+        let primaryFile = fm.documentsDirectory.appendingPathComponent(fileName)
+        if sharedDocsFile.standardizedFileURL != primaryFile.standardizedFileURL,
+           fm.fileExists(atPath: sharedDocsFile.path) {
+            try? fm.removeItem(at: sharedDocsFile)
+        }
+    }
+
+    private nonisolated func removePairingFileFromAllContainers(fileName: String) {
+        let fm = FileManager.default
+        for directory in pairingSearchDirectories() {
+            let path = directory.appendingPathComponent(fileName)
+            if fm.fileExists(atPath: path.path) {
+                try? fm.removeItem(at: path)
+            }
+        }
+    }
+
+    nonisolated func readPairingContent(from url: URL) throws -> String {
+        let isSecured = url.startAccessingSecurityScopedResource()
+        defer {
+            if isSecured {
+                url.stopAccessingSecurityScopedResource()
+            }
+        }
+        let data = try Data(contentsOf: url)
+        guard let content = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .isoLatin1) else {
+            throw CocoaError(.fileReadInapplicableStringEncoding)
+        }
+        return content
     }
 
     private nonisolated func classicLockdownRecordSearch() -> (contents: String?, sawFile: Bool) {
@@ -95,6 +139,7 @@ final class PairingFileManager: NSObject {
     /// strictly as lockdown so a composite file counts only if its lockdown
     /// half is complete.
     nonisolated func lockdownRecordStatus() -> LockdownRecordStatus {
+        _ = migratePairingFilesIfNeeded()
         let (contents, sawFile) = classicLockdownRecordSearch()
         if contents != nil {
             return .ok
@@ -103,11 +148,13 @@ final class PairingFileManager: NSObject {
     }
 
     nonisolated func fetchClassicLockdownPairingFile() -> String? {
+        _ = migratePairingFilesIfNeeded()
         guard !UserDefaults.standard.isPairingReset else { return nil }
         return classicLockdownRecordSearch().contents
     }
 
     nonisolated func fetchRPPairingOnlyFile() -> String? {
+        _ = migratePairingFilesIfNeeded()
         guard !UserDefaults.standard.isPairingReset else { return nil }
         let remoteFileName = pairingFileURL(for: .rppairing).lastPathComponent
         for directory in pairingSearchDirectories() {
@@ -150,6 +197,7 @@ final class PairingFileManager: NSObject {
     }
 
     nonisolated func hasPairingFile() -> Bool {
+        _ = migratePairingFilesIfNeeded()
         guard !UserDefaults.standard.isPairingReset else { return false }
         return fetchPairingFile() != nil
     }
@@ -186,6 +234,7 @@ final class PairingFileManager: NSObject {
     }
 
     nonisolated func fetchPairingFile(preferred: PairingProtocol? = nil) -> String? {
+        _ = migratePairingFilesIfNeeded()
         guard !UserDefaults.standard.isPairingReset else { return nil }
         if preferred == nil, Self.wifiDirectLockdownPreferred {
             let (contents, sawFile) = classicLockdownRecordSearch()
@@ -215,45 +264,86 @@ final class PairingFileManager: NSObject {
         return AppBootManager.shared.getSavedPairingFile()
     }
     
-    nonisolated func migratePairingFilesIfNeeded() {
-        let fileManager = FileManager.default
-        let lockdownURL = fileManager.documentsDirectory.appendingPathComponent(AppConstants.Pairing.lockdownPairingFileName)
-        let remoteURL = fileManager.documentsDirectory.appendingPathComponent(AppConstants.Pairing.remotePairingFileName)
+    @discardableResult
+    nonisolated func migratePairingFilesIfNeeded() -> Bool {
+        Self.migrationLock.withLock {
+            let fileManager = FileManager.default
+            let directories = pairingSearchDirectories()
+            let legacyFileName = AppConstants.Pairing.legacyPairingFileName
+            let lockdownFileName = AppConstants.Pairing.lockdownPairingFileName
+            let remoteFileName = AppConstants.Pairing.remotePairingFileName
+            let lockdownURL = fileManager.documentsDirectory.appendingPathComponent(lockdownFileName)
+            let remoteURL = fileManager.documentsDirectory.appendingPathComponent(remoteFileName)
 
-        let legacyURL = fileManager.documentsDirectory.appendingPathComponent(AppConstants.Pairing.legacyPairingFileName)
-        guard fileManager.fileExists(atPath: legacyURL.path),
-              let content = try? String(contentsOf: legacyURL), !content.isEmpty else 
-        { 
-            return 
-        }
+            var foundLegacyURL: URL?
+            var foundContent: String?
+            for directory in directories {
+                let candidateURL = directory.appendingPathComponent(legacyFileName)
+                guard fileManager.fileExists(atPath: candidateURL.path),
+                      let content = try? String(contentsOf: candidateURL),
+                      !content.isEmpty else { continue }
+                foundLegacyURL = candidateURL
+                foundContent = content
+                break
+            }
 
-        let remoteRP = try? PairingFileManager.shared.parse(content: content, preferred: .rppairing)
-        let lockdown = try? PairingFileManager.shared.parse(content: content, preferred: .lockdown)
-        if let remoteRP {
-            let remoteContent = remoteRP.rawContent
-            try? remoteContent.write(to: remoteURL, atomically: true, encoding: .utf8)
-            debugLog("[PairingFileManager] Migrated remote pairing file to '\(remoteURL.path)'.")
+            if let legacyURL = foundLegacyURL, let content = foundContent {
+                let remoteRP = try? PairingFileParser.parse(content: content, preferred: .rppairing)
+                let lockdown = try? PairingFileParser.parse(content: content, preferred: .lockdown)
+
+                guard remoteRP != nil || lockdown != nil else {
+                    debugLog("[PairingFileManager] The pairing file is either invalid or corrupted.")
+                    return false
+                }
+
+                if let remoteRP {
+                    let remoteContent = remoteRP.rawContent
+                    try? remoteContent.write(to: remoteURL, atomically: true, encoding: .utf8)
+                    mirrorToSharedContainer(contents: remoteContent, fileName: remoteFileName)
+                    debugLog("[PairingFileManager] Migrated remote pairing file to '\(remoteURL.path)'.")
+                } else {
+                    removePairingFileFromAllContainers(fileName: remoteFileName)
+                }
+
+                if let lockdown {
+                    let lockdownContent = lockdown.rawContent
+                    try? lockdownContent.write(to: lockdownURL, atomically: true, encoding: .utf8)
+                    mirrorToSharedContainer(contents: lockdownContent, fileName: lockdownFileName)
+                    debugLog("[PairingFileManager] Migrated lockdown pairing file to '\(lockdownURL.path)'.")
+                } else {
+                    removePairingFileFromAllContainers(fileName: lockdownFileName)
+                }
+
+                if #available(iOS 17.4, *), remoteRP != nil {
+                    Self.shared.persistedActiveProtocol = .rppairing
+                } else if lockdown != nil {
+                    Self.shared.persistedActiveProtocol = .lockdown
+                }
+
+                try? fileManager.removeItem(at: legacyURL)
+                removePairingFileFromAllContainers(fileName: legacyFileName)
+                debugLog("[PairingFileManager] Removed legacy pairing file '\(legacyURL.path)'.")
+
+                UserDefaults.standard.isPairingReset = false
+                return true
+            }
+
+            if UserDefaults.standard.isPairingReset {
+                let hasValidLockdown = (try? String(contentsOf: lockdownURL)).flatMap {
+                    $0.isEmpty ? nil : (try? PairingFileParser.parse(content: $0, preferred: .lockdown))
+                } != nil
+                let hasValidRemoteRP = (try? String(contentsOf: remoteURL)).flatMap {
+                    $0.isEmpty ? nil : (try? PairingFileParser.parse(content: $0, preferred: .rppairing))
+                } != nil
+                if hasValidLockdown || hasValidRemoteRP {
+                    UserDefaults.standard.isPairingReset = false
+                    debugLog("[PairingFileManager] Cleared stale isPairingReset because valid pairing record(s) exist on disk.")
+                    return true
+                }
+            }
+
+            return false
         }
-        if let lockdown {
-            let lockdownContent = lockdown.rawContent
-            try? lockdownContent.write(to: lockdownURL, atomically: true, encoding: .utf8)
-            debugLog("[PairingFileManager] Migrated lockdown pairing file to '\(lockdownURL.path)'.")
-        }
-        
-        
-        if #available(iOS 17.4, *), remoteRP != nil {
-            Self.shared.persistedActiveProtocol = .rppairing
-        } else if lockdown != nil {
-            Self.shared.persistedActiveProtocol = .lockdown
-        } else {
-            debugLog("[PairingFileManager] The pairing file is either invalid or corrupted.")
-            return
-        }
-        
-        try? fileManager.removeItem(at: legacyURL)
-        debugLog("[PairingFileManager] Removed legacy pairing file '\(legacyURL.path)'.")
-        
-        UserDefaults.standard.isPairingReset = false
     }
     
     @discardableResult
@@ -280,31 +370,14 @@ final class PairingFileManager: NSObject {
 
         // Fork: also mirror into the App Group shared container so the
         // LiveContainer host build can find it.
-        if let sharedDirectory = fm.altstoreSharedDirectory {
-            let sharedPath = sharedDirectory.appendingPathComponent(destinationURL.lastPathComponent)
-            do {
-                try contents.write(to: sharedPath, atomically: true, encoding: .utf8)
-                debugLog("[PairingFile] Successfully copied pairing file to shared container: \(sharedPath.path)")
-            } catch {
-                debugLog("[PairingFile] Unable to copy pairing file to shared container: \(error)")
-            }
-        }
+        mirrorToSharedContainer(contents: contents, fileName: destinationURL.lastPathComponent)
 
         UserDefaults.standard.isPairingReset = false
         return parsed
     }
 
     func inspectPairingFile(from url: URL, preferred: PairingProtocol? = nil) throws -> (content: String, file: any PairingFile) {
-        let isSecured = url.startAccessingSecurityScopedResource()
-        defer {
-            if isSecured {
-                url.stopAccessingSecurityScopedResource()
-            }
-        }
-        let data = try Data(contentsOf: url)
-        guard let content = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .isoLatin1) else {
-            throw CocoaError(.fileReadInapplicableStringEncoding)
-        }
+        let content = try readPairingContent(from: url)
         let parsed = try parse(content: content, preferred: preferred)
         return (content, parsed)
     }
@@ -366,29 +439,22 @@ final class PairingFileManager: NSObject {
     }
 
     func deletePairingFile(for mode: PairingProtocol) {
-        let fileURL = pairingFileURL(for: mode)
-        let fm = FileManager.default
-        if fm.fileExists(atPath: fileURL.path) {
-            try? fm.removeItem(at: fileURL)
-            debugLog("[PairingFile] Deleted \(mode.rawValue) pairing file: \(fileURL.path)")
-        }
+        let fileName = pairingFileURL(for: mode).lastPathComponent
+        removePairingFileFromAllContainers(fileName: fileName)
+        debugLog("[PairingFile] Deleted \(mode.rawValue) pairing file: \(fileName)")
         if mode == persistedActiveProtocol {
             persistedActiveProtocol = nil
         }
     }
 
     func resetAllPairingFiles() {
-        let fm = FileManager.default
         let files = [
             AppConstants.Pairing.lockdownPairingFileName,
             AppConstants.Pairing.remotePairingFileName,
             AppConstants.Pairing.legacyPairingFileName
         ]
         for name in files {
-            let path = fm.documentsDirectory.appendingPathComponent(name)
-            if fm.fileExists(atPath: path.path) {
-                try? fm.removeItem(at: path)
-            }
+            removePairingFileFromAllContainers(fileName: name)
         }
         UserDefaults.standard.isPairingReset = true
         persistedActiveProtocol = nil
