@@ -52,12 +52,13 @@ struct CertificatesPortalListView: View {
                         }
                         #if !os(tvOS)
                         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                            SwiftUI.Button(role: .destructive) {
+                            SwiftUI.Button {
                                 certificateToRevoke = cert
                                 showRevokeConfirmation = true
                             } label: {
                                 Label("Revoke", systemImage: "trash")
                             }
+                            .tint(.red)
                         }
                         #endif
                         .contextMenu {

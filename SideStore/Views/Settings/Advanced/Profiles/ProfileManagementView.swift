@@ -121,11 +121,12 @@ struct ProfileManagementView: View {
                             }
                             #if !os(tvOS)
                             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                                SwiftUI.Button(role: .destructive) {
+                                SwiftUI.Button {
                                     promptDelete(profile)
                                 } label: {
                                     Label(NSLocalizedString("Delete", comment: ""), systemImage: "trash")
                                 }
+                                .tint(.red)
                                 if viewModel.canEditProfileOnPortal(profile) {
                                     SwiftUI.Button {
                                         if let listed = viewModel.listedProfile(for: profile.uuid) {

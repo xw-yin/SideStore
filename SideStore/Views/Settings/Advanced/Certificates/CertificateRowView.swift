@@ -21,8 +21,8 @@ struct CertificateRowView: View {
     var onDelete:     () -> Void
     
     private var hasPrivateKey: Bool { viewModel.hasPrivateKey(for: cert) }
-    private var isActive:      Bool { cert.serialNumber == viewModel.activeSerialNumber }
-    private var isRemote:      Bool { viewModel.remoteSerials.contains(cert.serialNumber) }
+    private var isActive:      Bool { viewModel.isActiveCertificate(cert) }
+    private var isRemote:      Bool { viewModel.isRemoteCertificate(cert) }
     
     var body: some View {
         HStack {

@@ -106,11 +106,12 @@ struct DevicesListView: View {
                         }
                         #if !os(tvOS)
                         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                            SwiftUI.Button(role: .destructive) {
+                            SwiftUI.Button {
                                 activeAlert = .delete(device)
                             } label: {
                                 Label(NSLocalizedString("Delete", comment: ""), systemImage: "trash")
                             }
+                            .tint(.red)
 
                             if device.status != "d" {
                                 SwiftUI.Button {

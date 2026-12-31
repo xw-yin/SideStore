@@ -180,7 +180,7 @@ public final class CertificateManager: @unchecked Sendable {
         }
         
         let serials = getImportedCertificateSerials()
-        if !serials.contains(cert.serialNumber) {
+        if !serials.contains(where: { $0.caseInsensitiveCompare(cert.serialNumber) == .orderedSame }) {
             var updatedSerials = serials
             updatedSerials.append(cert.serialNumber)
             setImportedCertificateSerials(updatedSerials)
@@ -206,7 +206,7 @@ public final class CertificateManager: @unchecked Sendable {
         }
         
         let serials = getImportedCertificateSerials()
-        if !serials.contains(x509.serialNumber) {
+        if !serials.contains(where: { $0.caseInsensitiveCompare(x509.serialNumber) == .orderedSame }) {
             var updatedSerials = serials
             updatedSerials.append(x509.serialNumber)
             setImportedCertificateSerials(updatedSerials)
@@ -286,13 +286,19 @@ public final class CertificateManager: @unchecked Sendable {
     
     public func deleteCertificate(serialNumber: String) {
         debugLog("[CertificateManager] deleteCertificate: \(serialNumber)")
-        if self.activeCertificate?.serialNumber == serialNumber {
+        if let activeSerial = self.activeCertificate?.serialNumber,
+           activeSerial.caseInsensitiveCompare(serialNumber) == .orderedSame {
             clearActiveCertificate()
         }
+        var serials = getImportedCertificateSerials()
+        let matchingSerials = serials.filter { $0.caseInsensitiveCompare(serialNumber) == .orderedSame }
         Keychain.shared[certificateSerial: serialNumber] = nil
         setCertificateMetadata(nil, for: serialNumber)
-        var serials = getImportedCertificateSerials()
-        serials.removeAll { $0 == serialNumber }
+        for matching in matchingSerials {
+            Keychain.shared[certificateSerial: matching] = nil
+            setCertificateMetadata(nil, for: matching)
+        }
+        serials.removeAll { $0.caseInsensitiveCompare(serialNumber) == .orderedSame }
         setImportedCertificateSerials(serials)
     }
 

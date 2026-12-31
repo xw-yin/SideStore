@@ -84,6 +84,8 @@ class CertificatesViewModel: ObservableObject {
     var importedSerialsThisBatch = [String: (hasPrivateKey: Bool, filename: String)]()
     var session: ALTAppleAPISession?
     var team: ALTTeam?
+    private var loadGeneration: UInt64 = 0
+    private var loadTask: Task<Void, Never>?
     
     var isPaidAccount: Bool {
         guard let team = self.team else { return false }
@@ -148,58 +150,138 @@ class CertificatesViewModel: ObservableObject {
         CertificateManager.shared.deleteCertificate(serialNumber: serialNumber)
     }
     
+    private func normalizedSerial(_ serial: String) -> String {
+        serial.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    }
+
+    func serialMatches(_ lhs: String, _ rhs: String) -> Bool {
+        !lhs.isEmpty && !rhs.isEmpty && lhs.caseInsensitiveCompare(rhs) == .orderedSame
+    }
+
+    func isRemoteCertificate(_ cert: ALTX509Certificate) -> Bool {
+        remoteSerials.contains { serialMatches($0, cert.serialNumber) }
+    }
+
+    func isActiveCertificate(_ cert: ALTX509Certificate) -> Bool {
+        guard let active = activeSerialNumber else { return false }
+        return serialMatches(active, cert.serialNumber)
+    }
+
+    private func deduplicatedCertificates(_ certs: [ALTX509Certificate]) -> [ALTX509Certificate] {
+        var seen = Set<String>()
+        var result: [ALTX509Certificate] = []
+        result.reserveCapacity(certs.count)
+        for cert in certs {
+            let key = cert.serialNumber.isEmpty
+                ? "id:\(cert.identifier ?? cert.name)"
+                : normalizedSerial(cert.serialNumber)
+            if seen.insert(key).inserted {
+                result.append(cert)
+            }
+        }
+        return result
+    }
+
     func loadCertificates(presentingViewController: UIViewController?, isPullToRefresh: Bool = false, completion: (() -> Void)? = nil) {
+        self.loadTask?.cancel()
+        self.loadGeneration &+= 1
+        let generation = self.loadGeneration
+
         if !isPullToRefresh { self.isLoading = true }
         self.hasFetchedRemote = false
         self.errorMessage = nil
         self.fetchActiveSerialNumber()
-        
+
         let localCerts = self.loadLocalCertificates()
         let activeCert = self.activeLocalCert?.x509
-        
+
         var mergedLocal = localCerts
-        if let active = activeCert, !mergedLocal.contains(where: { $0.serialNumber == active.serialNumber }) {
+        if let active = activeCert, !mergedLocal.contains(where: { serialMatches($0.serialNumber, active.serialNumber) }) {
             mergedLocal.append(active)
         }
-        self.certificates = mergedLocal
-        
-        Task { @MainActor in
-            defer { self.isLoading = false; completion?() }
-            guard AuthManager.shared.isAuthenticated else {
-                if isPullToRefresh { self.errorMessage = OperationError.notAuthenticated.localizedDescription }
+        self.certificates = deduplicatedCertificates(mergedLocal)
+
+        self.loadTask = Task { @MainActor [weak self] in
+            guard let self = self else {
+                completion?()
                 return
             }
-            do {
-                self.session = try await AuthManager.shared.getAuthenticatedSession()
-                self.team    = try? await AuthManager.shared.getAuthenticatedTeam()
-                
-                let remoteCerts = try await DeveloperPortalProxy.shared.fetchCertificates()
-                var merged = [ALTX509Certificate]()
-                var matchedRemoteSerials = Set<String>()
-                
-                for remoteCert in remoteCerts {
-                    if let signable = CertificateManager.shared.getSignableCertificate(for: remoteCert.serialNumber) {
-                        self.saveLocalCertificate(signable)
-                    } else {
-                        CertificateManager.shared.saveX509Certificate(remoteCert)
-                    }
-                    merged.append(remoteCert)
-                    matchedRemoteSerials.insert(remoteCert.serialNumber)
+            defer {
+                if self.loadGeneration == generation {
+                    self.isLoading = false
                 }
-                for localCert in localCerts where !matchedRemoteSerials.contains(localCert.serialNumber) {
-                    merged.append(localCert)
+                completion?()
+            }
+            await self.syncRemoteCertificates(generation: generation, isPullToRefresh: isPullToRefresh)
+        }
+    }
+
+    @MainActor
+    private func syncRemoteCertificates(
+        generation: UInt64,
+        excludingRemoteSerial: String? = nil,
+        excludeFromList: Bool = false,
+        isPullToRefresh: Bool = false
+    ) async {
+        guard AuthManager.shared.isAuthenticated else {
+            if isPullToRefresh { self.errorMessage = OperationError.notAuthenticated.localizedDescription }
+            return
+        }
+        do {
+            self.session = try await AuthManager.shared.getAuthenticatedSession()
+            self.team    = try? await AuthManager.shared.getAuthenticatedTeam()
+
+            let remoteCerts = try await DeveloperPortalProxy.shared.fetchCertificates()
+            guard !Task.isCancelled && self.loadGeneration == generation else { return }
+
+            let localCerts = self.loadLocalCertificates()
+            let activeCert = self.activeLocalCert?.x509
+
+            var merged = [ALTX509Certificate]()
+            var matchedRemoteSerials = Set<String>()
+            var matchedNormalized = Set<String>()
+
+            for remoteCert in remoteCerts {
+                if let excluded = excludingRemoteSerial, serialMatches(remoteCert.serialNumber, excluded) {
+                    continue
                 }
-                if let active = activeCert, !matchedRemoteSerials.contains(active.serialNumber),
-                   !localCerts.contains(where: { $0.serialNumber == active.serialNumber }) {
+                let norm = normalizedSerial(remoteCert.serialNumber)
+                if !norm.isEmpty && !matchedNormalized.insert(norm).inserted {
+                    continue
+                }
+                if let signable = CertificateManager.shared.getSignableCertificate(for: remoteCert.serialNumber) {
+                    self.saveLocalCertificate(signable)
+                } else {
+                    CertificateManager.shared.saveX509Certificate(remoteCert)
+                }
+                merged.append(remoteCert)
+                matchedRemoteSerials.insert(remoteCert.serialNumber)
+            }
+            for localCert in localCerts {
+                if excludeFromList, let excluded = excludingRemoteSerial, serialMatches(localCert.serialNumber, excluded) {
+                    continue
+                }
+                let norm = normalizedSerial(localCert.serialNumber)
+                if !norm.isEmpty && matchedNormalized.contains(norm) {
+                    continue
+                }
+                merged.append(localCert)
+            }
+            if let active = activeCert {
+                let isExcluded = excludeFromList && (excludingRemoteSerial.map { serialMatches(active.serialNumber, $0) } ?? false)
+                let norm = normalizedSerial(active.serialNumber)
+                let alreadyIncluded = !norm.isEmpty && matchedNormalized.contains(norm)
+                    || localCerts.contains(where: { serialMatches($0.serialNumber, active.serialNumber) })
+                if !isExcluded && !alreadyIncluded {
                     merged.append(active)
                 }
-                self.certificates  = merged
-                self.remoteSerials = matchedRemoteSerials
-                self.hasFetchedRemote = true
-            } catch {
-                if isPullToRefresh && !(error is CancellationError) {
-                    self.errorMessage = error.localizedDescription
-                }
+            }
+            self.certificates     = self.deduplicatedCertificates(merged)
+            self.remoteSerials    = matchedRemoteSerials
+            self.hasFetchedRemote = true
+        } catch {
+            if isPullToRefresh && !(error is CancellationError) && self.loadGeneration == generation {
+                self.errorMessage = error.localizedDescription
             }
         }
     }
@@ -358,9 +440,17 @@ class CertificatesViewModel: ObservableObject {
     }
     
     func createCertificate(machineName: String, type: CertificateType = .development, presentingViewController: UIViewController?) {
+        self.loadTask?.cancel()
+        self.loadGeneration &+= 1
+        let generation = self.loadGeneration
+
         self.isLoading = true; self.errorMessage = nil
         Task { @MainActor in
-            defer { self.isLoading = false }
+            defer {
+                if self.loadGeneration == generation {
+                    self.isLoading = false
+                }
+            }
             do {
                 self.session = try await AuthManager.shared.getAuthenticatedSession()
                 self.team    = try? await AuthManager.shared.getAuthenticatedTeam()
@@ -368,34 +458,44 @@ class CertificatesViewModel: ObservableObject {
                 let newCert = try await DeveloperPortalProxy.shared.createCertificate(machineName: machineName, type: type)
                 self.saveLocalCertificate(newCert)
                 self.alertMessage = String(format: NSLocalizedString("%@ created successfully.", comment: ""), NSLocalizedString(type.displayName, comment: ""))
-                self.showAlert    = true
-                self.loadCertificates(presentingViewController: presentingViewController)
+                await self.syncRemoteCertificates(generation: generation, isPullToRefresh: false)
+                if self.loadGeneration == generation {
+                    self.showAlert = true
+                }
             } catch {
-                if !(error is CancellationError) { self.errorMessage = error.localizedDescription }
+                if !(error is CancellationError) && self.loadGeneration == generation { self.errorMessage = error.localizedDescription }
             }
         }
     }
     
     func revokeCertificate(_ certificate: ALTX509Certificate, keepLocal: Bool = false, presentingViewController: UIViewController? = nil) {
-        guard self.remoteSerials.contains(certificate.serialNumber) else {
+        guard self.isRemoteCertificate(certificate) else {
             self.errorMessage = NSLocalizedString("This certificate is already revoked on Apple's servers.", comment: "")
             return
         }
         
+        self.loadTask?.cancel()
+        self.loadGeneration &+= 1
+        let generation = self.loadGeneration
+
         self.isLoading = true; self.errorMessage = nil
         Task { @MainActor in
-            defer { self.isLoading = false }
+            defer {
+                if self.loadGeneration == generation {
+                    self.isLoading = false
+                }
+            }
             do {
                 self.session = try await AuthManager.shared.getAuthenticatedSession()
                 self.team    = try? await AuthManager.shared.getAuthenticatedTeam()
                 
                 let success = try await DeveloperPortalProxy.shared.revokeCertificate(certificate)
                 if success {
-                    self.remoteSerials.remove(certificate.serialNumber)
+                    self.remoteSerials = self.remoteSerials.filter { !self.serialMatches($0, certificate.serialNumber) }
                     if !keepLocal {
                         self.deleteLocalCertificate(serialNumber: certificate.serialNumber)
-                        self.certificates.removeAll { $0.serialNumber == certificate.serialNumber }
-                        if self.activeSerialNumber == certificate.serialNumber {
+                        self.certificates.removeAll { self.serialMatches($0.serialNumber, certificate.serialNumber) }
+                        if let activeSerial = self.activeSerialNumber, self.serialMatches(activeSerial, certificate.serialNumber) {
                             CertificateManager.shared.clearActiveCertificate()
                             self.activeSerialNumber = nil
                         }
@@ -403,21 +503,32 @@ class CertificatesViewModel: ObservableObject {
                     } else {
                         self.alertMessage = NSLocalizedString("Certificate revoked on Apple's servers. Local copy preserved.", comment: "")
                     }
-                    self.showAlert    = true
-                    self.loadCertificates(presentingViewController: presentingViewController)
+                    await self.syncRemoteCertificates(
+                        generation: generation,
+                        excludingRemoteSerial: certificate.serialNumber,
+                        excludeFromList: !keepLocal,
+                        isPullToRefresh: false
+                    )
+                    if self.loadGeneration == generation {
+                        self.showAlert = true
+                    }
                 } else {
-                    self.errorMessage = NSLocalizedString("Failed to revoke certificate.", comment: "")
+                    if self.loadGeneration == generation {
+                        self.errorMessage = NSLocalizedString("Failed to revoke certificate.", comment: "")
+                    }
                 }
             } catch {
-                if !(error is CancellationError) { self.errorMessage = error.localizedDescription }
+                if !(error is CancellationError) && self.loadGeneration == generation { self.errorMessage = error.localizedDescription }
             }
         }
     }
     
     func deleteCertificate(_ certificate: ALTX509Certificate) {
+        self.loadTask?.cancel()
+        self.loadGeneration &+= 1
         deleteLocalCertificate(serialNumber: certificate.serialNumber)
-        self.certificates.removeAll { $0.serialNumber == certificate.serialNumber }
-        if self.activeSerialNumber == certificate.serialNumber {
+        self.certificates.removeAll { serialMatches($0.serialNumber, certificate.serialNumber) }
+        if let activeSerial = self.activeSerialNumber, serialMatches(activeSerial, certificate.serialNumber) {
             CertificateManager.shared.clearActiveCertificate()
             self.activeSerialNumber = nil
         }
@@ -498,7 +609,7 @@ class CertificatesViewModel: ObservableObject {
     }
     
     var groupedCertificatesList: [GroupedCertificates] {
-        let sorted = sortCertificates(certificates)
+        let sorted = sortCertificates(deduplicatedCertificates(certificates))
         switch currentGroup {
         case .none:
             return [GroupedCertificates(name: "Certificates", certificates: sorted)]

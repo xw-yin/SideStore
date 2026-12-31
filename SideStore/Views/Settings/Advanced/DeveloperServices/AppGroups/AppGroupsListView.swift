@@ -82,12 +82,13 @@ struct AppGroupsListView: View {
                         }
                         #if !os(tvOS)
                         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                            SwiftUI.Button(role: .destructive) {
+                            SwiftUI.Button {
                                 groupToDelete = group
                                 showDeleteConfirmation = true
                             } label: {
                                 Label("Delete", systemImage: "trash")
                             }
+                            .tint(.red)
 
                             SwiftUI.Button {
                                 editGroupName = group.name

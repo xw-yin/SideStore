@@ -30,7 +30,9 @@ struct CertificatesListView: View {
                 }
             }
         } else {
-            ForEach(viewModel.groupedCertificatesList) { group in
+            let groups = viewModel.groupedCertificatesList
+            let lastGroupID = groups.last?.id
+            ForEach(groups) { group in
                 Section {
                     ForEach(group.certificates, id: \.serialNumber) { cert in
                         AdaptiveTappableRow {
@@ -49,23 +51,25 @@ struct CertificatesListView: View {
                         }
                         #if !os(tvOS)
                         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                            if viewModel.remoteSerials.contains(cert.serialNumber) {
-                                SwiftUI.Button(role: .destructive) {
+                            if viewModel.isRemoteCertificate(cert) {
+                                SwiftUI.Button {
                                     onRevoke(cert)
                                 } label: {
                                     Label("Revoke", systemImage: "xmark.circle")
                                 }
+                                .tint(.red)
                             }
                             if viewModel.isCertificateLocallyCached(cert) {
-                                SwiftUI.Button(role: .destructive) {
+                                SwiftUI.Button {
                                     onDelete(cert)
                                 } label: {
                                     Label("Delete", systemImage: "trash")
                                 }
+                                .tint(.red)
                             }
                         }
                         .swipeActions(edge: .leading, allowsFullSwipe: true) {
-                            if cert.serialNumber == viewModel.activeSerialNumber {
+                            if viewModel.isActiveCertificate(cert) {
                                 SwiftUI.Button {
                                     viewModel.deactivateActiveCertificate()
                                 } label: {
@@ -86,7 +90,7 @@ struct CertificatesListView: View {
                 } header: {
                     CertGroupHeaderView(group: group, viewModel: viewModel)
                 } footer: {
-                    if group.id == viewModel.groupedCertificatesList.last?.id {
+                    if group.id == lastGroupID {
                         Text("Suffix (R) indicates the certificate is registered remotely on Apple's developer portal.")
                     }
                 }

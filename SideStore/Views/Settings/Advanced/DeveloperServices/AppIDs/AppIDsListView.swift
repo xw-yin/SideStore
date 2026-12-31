@@ -86,12 +86,13 @@ struct AppIDsListView: View {
                         }
                         #if !os(tvOS)
                         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                            SwiftUI.Button(role: .destructive) {
+                            SwiftUI.Button {
                                 appIDToDelete = appID
                                 showDeleteConfirmation = true
                             } label: {
                                 Label("Delete", systemImage: "trash")
                             }
+                            .tint(.red)
                         }
                         #endif
                         .contextMenu {
